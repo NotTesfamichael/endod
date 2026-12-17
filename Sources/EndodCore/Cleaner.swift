@@ -1,0 +1,163 @@
+import Foundation
+
+public struct Receipt: Sendable {
+  public enum Outcome: Sendable, Equatable { case done(String), skipped(String), failed(String)
+    public var text: String { switch self { case .done(let t), .skipped(let t), .failed(let t): t } }
+    public var good: Bool { if case .done = self { true } else { false } }
+  }
+  public struct Line: Identifiable, Sendable {
+    public let id: String
+    public let name: String
+    public let bytes: Int64
+    public let outcome: Outcome
+    public let trashed: Bool
+  }
+  public var lines: [Line] = []
+  public var dry = false
+  /// How much the disk's free space really grew.
+  public var gained: Int64 = 0
+  public var deleted: Int64 { lines.filter { $0.outcome.good && !$0.trashed }.reduce(0) { $0 + $1.bytes } }
+  public var trashed: Int64 { lines.filter { $0.outcome.good && $0.trashed }.reduce(0) { $0 + $1.bytes } }
+
+  public var title: String {
+    let total = deleted + trashed
+    if dry { return total > 0 ? "\(size(total)) would go" : "Nothing would change" }
+    if deleted > 0 && trashed > 0 { return "\(size(deleted)) freed, \(size(trashed)) in the Trash" }
+    if trashed > 0 { return "\(size(trashed)) moved to the Trash" }
+    return deleted > 0 ? "\(size(deleted)) freed" : "Nothing was removed"
+  }
+}
+
+/// Removes items. This is the only place that does.
+public struct Cleaner {
+  public var dry = true
+  public var history: History = .shared
+  public var base = home
+  public init(dry: Bool = true) { self.dry = dry }
+
+  public func run(_ items: [Item], stop: () -> Bool = { false }, progress: (Item, Int) -> Void = { _, _ in }) -> Receipt {
+    var receipt = Receipt()
+    receipt.dry = dry
+    if !dry, (try? history.ready()) == nil {
+      receipt.lines = items.map { .init(id: $0.id, name: $0.name, bytes: 0, outcome: .failed("Endod can't write its history, so it removed nothing."), trashed: false) }
+      return receipt
+    }
+    let before = Disk.free()
+    for (i, item) in items.enumerated() {
+      if stop() { break }
+      progress(item, i)
+      let (bytes, outcome) = one(item)
+      receipt.lines.append(.init(id: item.id, name: item.name, bytes: bytes, outcome: outcome, trashed: item.method == .trash))
+    }
+    receipt.gained = max(0, Disk.free() - before)
+    return receipt
+  }
+
+  private func one(_ item: Item) -> (Int64, Receipt.Outcome) {
+    if let label = item.locked { return (0, .skipped(label)) }
+    if let app = Safety.running(item.apps) { return (0, .skipped("\(app) is open")) }
+    do {
+      let contents = item.method != .trash
+      for path in item.paths { try Safety.check(path, roots: item.roots, contents: contents, base: base) }
+      if [.trash, .emptyTrash, .oldLogs].contains(item.method) == false, item.method != .snapshots, let app = Safety.openBy(item.paths) {
+        return (0, .skipped("\(app) is using it"))
+      }
+      if dry { return (item.bytes, .done(item.method == .trash ? "Would go to the Trash" : "Would be deleted")) }
+      return try act(item)
+    } catch { return (0, .failed(error.localizedDescription)) }
+  }
+
+  private func act(_ item: Item) throws -> (Int64, Receipt.Outcome) {
+    var entry = History.Entry(kind: .cleaned, title: item.name, detail: "", subject: item.id, commands: item.command)
+    var bytes: Int64 = 0
+    var note = "Deleted"
+    switch item.method {
+    case .delete, .emptyTrash, .oldLogs:
+      let limit = Int(Date().timeIntervalSince1970) - 7 * 86400
+      var failed = 0, reason = ""
+      for path in item.paths {
+        let out = try Remover.empty(path, keep: item.method == .oldLogs ? { $0.st_mtimespec.tv_sec >= limit } : nil)
+        bytes += out.bytes; failed += out.failed
+        if reason.isEmpty { reason = out.firstError }
+      }
+      if failed > 0 {
+        note = "Deleted, except \(plural(failed, "item")): \(reason)"
+        if bytes == 0 { return (0, .failed("macOS didn't allow it: \(reason)")) }
+      }
+    case .tool(let tool, let arguments):
+      guard let program = Shell.find(tool) else { throw Problem("\(tool) isn't installed any more.") }
+      let before = measure(item.paths)
+      let answer = Shell.run(program, arguments, limit: 900)
+      bytes = max(0, before - measure(item.paths))
+      if !answer.ok { throw Problem("\(tool) stopped: \(answer.output.split(separator: "\n").last.map(String.init) ?? "no message")") }
+      note = bytes > 0 ? "Cleaned by \(tool)" : "\(tool) found nothing to remove"
+    case .snapshots:
+      let before = Disk.free()
+      var failed = 0
+      for date in Caches.snapshotDates() where !Shell.run("/usr/bin/tmutil", ["deletelocalsnapshots", date], limit: 120).ok { failed += 1 }
+      if failed > 0 { throw Problem("macOS kept \(plural(failed, "snapshot")).") }
+      bytes = max(0, Disk.free() - before)
+    case .trash:
+      entry.kind = .trashed
+      bytes = item.bytes
+      note = "Moved to the Trash"
+      entry.moved = try trash(item)
+    }
+    entry.bytes = bytes
+    entry.detail = note
+    try history.add(entry)
+    return (bytes, .done(note))
+  }
+
+  private func trash(_ item: Item) throws -> [Moved] {
+    var moved: [Moved] = []
+    var admin: [String] = []
+    func stopJob(_ path: String) {
+      if path.hasPrefix(home + "/Library/LaunchAgents/") { Shell.run("/bin/launchctl", ["bootout", "gui/\(getuid())", path], limit: 10) }
+    }
+    do {
+      for path in item.paths {
+        var info = stat()
+        guard lstat(path, &info) == 0 else { continue }
+        if item.needsPassword, info.st_uid != getuid() { admin.append(path); continue }
+        stopJob(path)
+        // Checked a second time, right before it moves.
+        try Safety.check(path, roots: item.roots, base: base)
+        moved.append(Moved(from: path, to: try Remover.trash(path), asAdmin: false))
+      }
+      if !admin.isEmpty {
+        let stamp = Int(Date().timeIntervalSince1970)
+        var commands: [[String]] = [], targets: [Moved] = []
+        for path in admin {
+          let name = path.fileName as NSString
+          let target = home + "/.Trash/\(name.deletingPathExtension) \(stamp)" + (name.pathExtension.isEmpty ? "" : "." + name.pathExtension)
+          if path.hasPrefix("/Library/LaunchDaemons/") {
+            commands.append(["/bin/sh", "-c", "/bin/launchctl bootout system \"$1\" 2>/dev/null; true", "sh", path])
+          }
+          commands.append(["/bin/mv", "-n", path, target])
+          targets.append(Moved(from: path, to: target, asAdmin: true))
+        }
+        let answer = Shell.admin(commands, reason: "Endod wants to move \(item.name) to the Trash.")
+        let done = targets.filter { FileManager.default.fileExists(atPath: $0.to) && !FileManager.default.fileExists(atPath: $0.from) }
+        moved += done
+        if done.count < targets.count { throw Problem(answer.ok ? "macOS didn't let Endod move \(item.name)." : answer.output) }
+      }
+    } catch {
+      // Keep a record of what did move, so it can be put back.
+      if !moved.isEmpty {
+        try? history.add(.init(kind: .trashed, title: item.name, detail: "Partly moved to the Trash", subject: item.id, moved: moved))
+        throw Problem("Only part of it moved to the Trash. Put it back from History. \(error.localizedDescription)")
+      }
+      throw error
+    }
+    guard !moved.isEmpty else { throw Problem("It's already gone.") }
+    return moved
+  }
+
+  private func measure(_ paths: [String]) -> Int64 { paths.reduce(0) { $0 + Apps.fileSize($1) } }
+}
+
+public enum Disk {
+  public static func free() -> Int64 { var s = statfs(); return statfs(home, &s) == 0 ? Int64(s.f_bavail) * Int64(s.f_bsize) : 0 }
+  public static func total() -> Int64 { var s = statfs(); return statfs(home, &s) == 0 ? Int64(s.f_blocks) * Int64(s.f_bsize) : 1 }
+}
