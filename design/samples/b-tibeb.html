@@ -1,0 +1,80 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Endod sample B, Tibeb</title><link rel="stylesheet" href="kit.css">
+<style>
+:root{--out:#d99a00;--outink:#241155;--bg:#ffc01f;--bg2:#fff;--ink:#241155;--dim:#5b3f10;--line:#24115530;--soft:#ffffff59;--foot:#ffc01f;--go:#cf1259;--go2:#b00d4a;--ongo:#fff;--mark:#cf1259;--eye:#ffc01f;--r:4px;--tr:3px;--tickin:#cf1259}
+.labels button{width:138px;height:58px;padding:9px 0 0 12px;color:#241155}.labels b{font-size:13.5px;font-weight:600;line-height:1.2}.labels span{font-size:21px;font-weight:800;letter-spacing:-.03em;line-height:1.2}
+</style><body><div id="win"><canvas></canvas></div><p class="other">Sample B, Tibeb. <a href="a-foam.html">See sample A</a></p><script src="kit.js"></script><script>
+// The disk as tibeb, the woven border of Ethiopian clothes. One band of pattern is one item. Indigo stays, berry goes.
+const order=['security','startup','apps','files','ai','caches','projects'].map(i=>SECTIONS.find(s=>s.id===i))
+K.labels(order);K.pace=330
+const INDIGO='#2b1a86',BERRY='#cf1259',COTTON='#fff',COLS=91,C=14,PLAIN=10,W=138,ROD=74
+// Each motif says if there is a stitch at x from the middle and y in a band of h rows.
+const motifs=[
+  (x,y,h)=>{const m=(h-1)/2,p=Math.max(6,h+1),a=Math.abs((x+p/2)%p-p/2)+Math.abs(y-m);return a<=m&&a%3!=1},
+  (x,y,h)=>{const p=8,z=Math.abs(x%p-p/2);return(y+z)%4<2},
+  (x,y,h)=>{const p=h>6?10:6,m=(h-1)/2,a=Math.abs((x+p/2)%p-p/2),b=Math.abs(y-m);return(a<1||b<1||a===Math.round(b))&&a+b<m+2},
+  (x,y,h)=>{const s=Math.floor((x%12)/2);return y>=Math.abs(s-3)*h/5&&(y+1<h)||y===h-1},
+  (x,y,h)=>(Math.floor(x/2)+Math.floor(y/2))%2===0,
+  (x,y,h)=>{const p=h+3,m=(h-1)/2,a=(x+p)%p,b=Math.abs(y-m);return Math.abs(a-b)<2||(a>m+1&&b<1)}]
+for(const s of order){
+  const scale=s.count?1:84/24.1;let r=PLAIN;s.rows=[]
+  for(let i=0;i<PLAIN;i++)s.rows.push({k:1,h:1})
+  s.items.forEach((it,n)=>{const h=s.count?(s.id==='startup'?3:5):Math.max(4,Math.round(it.v*scale)-1);it.y0=r;it.h=h;it.motif=motifs[(n+order.indexOf(s)*2)%motifs.length];it.ink=it.sel&&!it.ok?1:0;it.from=it.ink;it.sw=1
+    for(let y=0;y<h;y++)s.rows.push({it,k:1,h:1});s.rows.push({it,k:1,h:1,gap:1});r+=h+1})
+  s.n=r;s.cv=document.createElement('canvas');s.cv.width=COLS*C;s.cv.height=r*C;s.g=s.cv.getContext('2d')
+  for(let y=0;y<r;y++)for(let x=0;x<COLS;x++)cell(s,x,y,null)
+  for(const it of s.items)stitch(it,-1,COLS)
+  s.x=s.hx=40+order.indexOf(s)*163.7;s.w=W;s.up=0;s.node=Array.from({length:14},()=>({x:0,v:0}))}
+function cell(s,x,y,col){const g=s.g,X=x*C,Y=y*C;g.fillStyle=COTTON;g.fillRect(X,Y,C,C);g.fillStyle='#e9e6f3';g.fillRect(X,Y+((x+y)%2?C-2:0),C,2);g.fillRect(X+C-1,Y,1,C)
+  if(!col)return;g.fillStyle=col;g.beginPath();g.roundRect(X+.5,Y+.5,C-1,C-1,3);g.fill();g.fillStyle='#ffffff3a';for(let k=0;k<3;k++)g.fillRect(X+2,Y+2.5+k*4,C-4,1.2)}
+function stitch(it,a,b){const s=it.sec,mid=(COLS-1)/2;for(let x=Math.max(0,Math.ceil(a));x<Math.min(COLS,b);x++)for(let y=0;y<it.h;y++)cell(s,x,it.y0+y,it.motif(Math.abs(x-mid),y,it.h)?(it.ink?BERRY:INDIGO):null)}
+K.hooks.toggle=i=>{i.ink=i.sel&&!i.ok?1:0;i.sw=0}
+K.hooks.gone=i=>{i.pull=0;K.blip(240,.05,520,.3)}
+let T=0,open=0,last=null,ball=0,wound=0,thread=null
+K.hooks.go=s=>{if(s)last=s;for(const o of order)if(o.m){o.m.va+=(s?1.6:-1.2)*(order.indexOf(o)%2?1:-1);o.m.vb+=1.2};K.blip(s?200:260,.05,s?300:180,.12)}
+const PX=628,PW=520
+const size=s=>{const big=Math.min(11.5,540/s.n),o=s===last?open:0;return 6+(big-6)*o}
+function step(dt){const n=Math.max(1,Math.round(dt*60));thread=null;for(let q=0;q<n;q++){T+=1/60;open+=((K.view?1:0)-open)*(still?1:.1);ball+=(wound-ball)*.06
+  for(const s of order){const mine=s===last,o=mine?open:0;s.x=s.hx+(PX-s.hx)*o;s.w=W+(PW-W)*o;const up=K.view&&!mine?1:0;s.up+=(up-s.up)*(still?1:.09-.004*Math.abs(order.indexOf(s)-(last?order.indexOf(last):3)))
+    const len=s.len||300,c=size(s)
+    // A hanging strip: every part follows the one above it.
+    s.m??={a:0,va:0,b:0,vb:0};const m=s.m,i=order.indexOf(s),mx=K.mouse.x-(s.x+s.w/2),depth=(K.mouse.y-ROD)/len
+    if(Math.abs(mx)<s.w/2&&depth>0&&depth<1.05&&K.move){const f=Math.max(-16,Math.min(16,K.move));m.va+=f*.05*depth;m.vb+=f*.03*(1-depth)}
+    m.va=(m.va-m.a*.006)*.972;m.a+=m.va;m.vb=(m.vb-m.b*.018)*.965;m.b+=m.vb
+    s.node.forEach((d,k)=>{const u=k/13,x=m.a*Math.pow(u,1.5)+m.b*Math.sin(u*4.2)*u+(still?0:Math.sin(T*1.15+i*.7-u*3.2)*6*u*Math.min(1,len/420)*(1-o*.35));d.v=x-d.x;d.x=x})
+    for(const it of s.items){
+      if(it.sw<1){const a=it.sw*COLS;it.sw=Math.min(1,it.sw+(still?1:.045));stitch(it,a-1,it.sw*COLS+1)}
+      if(it.pull!==undefined&&it.pull<1){it.pull=Math.min(1,it.pull+(still?1:1/(26+it.h*1.2)));const R=s.rows.filter(r=>r.it===it),f=it.pull*R.length
+        R.forEach((r,k)=>r.k=Math.max(0,Math.min(1,R.length-k-f)));if(it.pull>=1)wound=K.freed}
+    }
+    for(const r of s.rows)if(r.k===0)r.h+=(0-r.h)*(still?1:.16)}
+  K.move=(K.move||0)*.8}}
+let px=0;$('#win').addEventListener('pointermove',()=>{K.move=K.mouse.x-px;px=K.mouse.x})
+const cv=$('canvas'),g=cv.getContext('2d');let D=1
+K.hooks.fit=()=>{D=Math.min(2,devicePixelRatio*K.scale);cv.width=1200*D;cv.height=760*D}
+const BX=562,BY=612
+K.hooks.draw=()=>{g.setTransform(D,0,0,D,0,0);g.clearRect(0,0,1200,760);g.imageSmoothingQuality='high'
+  for(const s of order){const c=size(s),oy=-s.up*720,cols=s.w/c,src=(COLS-cols)/2*C,len=s.rows.reduce((a,r)=>a+r.h*c,0),sway=y=>{const p=Math.min(12.999,Math.max(0,y/Math.max(60,len)*13)),i=p|0;return s.node[i].x+(s.node[i+1].x-s.node[i].x)*(p-i)};s.len=len
+    if(s.up>.97)continue
+    s.el.style.transform=`translate(${s.x+sway(20)}px,${ROD+oy}px)`;K.label(s)
+    // Shadow, then cloth, one row at a time.
+    g.fillStyle='#b97500';g.globalAlpha=.34;let y=0;g.beginPath();g.moveTo(s.x+10,ROD+oy);for(let a=0;a<=len;a+=20)g.lineTo(s.x+10+sway(a)*1.2,ROD+oy+a+8);for(let a=len;a>=0;a-=20)g.lineTo(s.x+s.w+10+sway(a)*1.2,ROD+oy+a+8);g.fill();g.globalAlpha=1
+    let prev=0;s.rows.forEach((r,k)=>{const h=r.h*c;if(h>.15){const dx=sway(y),hot=K.item&&r.it===K.item?10:0,Y=ROD+oy+y,x=s.x+dx-hot
+        if(r.k>0)g.drawImage(s.cv,src,k*C,cols*C*r.k,C,x,Y,s.w*r.k,h+.4)
+        if(r.k>0&&r.k<1)thread={x:x+s.w*r.k,y:Y+h/2}
+        const slope=(dx-prev)/Math.max(.5,h);if(Math.abs(slope)>.004&&r.k===1){g.fillStyle=slope>0?`rgba(43,26,134,${Math.min(.16,slope*1.1)})`:`rgba(255,255,255,${Math.min(.25,-slope)})`;g.fillRect(x,Y,s.w,h+.4)}
+        prev=dx}y+=h})
+    // The fringe.
+    const e=sway(len),v=s.node[13].v*5;g.strokeStyle='#fff';g.lineWidth=2;g.beginPath();for(let x=3;x<s.w;x+=6){const l=17+Math.sin(x*2.3)*3,f=Math.sin(T*1.6+x*.08)*2*(still?0:1)+v;g.moveTo(s.x+x+e,ROD+oy+len);g.quadraticCurveTo(s.x+x+e+f*.3,ROD+oy+len+l*.6,s.x+x+e+f,ROD+oy+len+l)}g.stroke()
+    if(K.hover===s){g.strokeStyle=BERRY;g.lineWidth=4;g.beginPath();g.moveTo(s.x,ROD-9);g.lineTo(s.x+s.w,ROD-9);g.stroke()}}
+  g.fillStyle='#241155';g.beginPath();g.roundRect(24,ROD-5,1152,9,5);g.fill()
+  // The thread that was pulled out is wound up here.
+  const R=ball>0||thread?14+Math.sqrt(Math.max(0,ball))*6.2:0
+  if(thread){g.strokeStyle=BERRY;g.lineWidth=2.4;g.beginPath();g.moveTo(thread.x,thread.y);const mx=(thread.x+BX)/2,my=Math.max(thread.y,BY)-30+Math.sin(T*9)*14;g.bezierCurveTo(thread.x+46,thread.y+30,mx,my,BX,BY-R);g.stroke()}
+  if(R){g.save();g.translate(BX,BY);g.fillStyle='#b9750066';g.beginPath();g.ellipse(8,R*.95,R,R*.2,0,0,7);g.fill();g.rotate(thread?T*7:ball*.3);g.fillStyle=BERRY;g.beginPath();g.arc(0,0,R,0,7);g.fill();g.clip();g.lineWidth=1.6
+    for(let k=0;k<4;k++){g.rotate(.85);g.strokeStyle=k%2?'#ff7fae':'#8f0a3c';for(let a=-R;a<R;a+=6){g.beginPath();g.ellipse(a,0,R*.32,R*1.1,0,-1.2,1.2);g.stroke()}}g.restore()
+    g.fillStyle='#241155';g.font='600 13px -apple-system,system-ui';g.textAlign='center';if(ball>.1)g.fillText(`${gb(ball)} GB`,BX,BY+R+20)}}
+const find=()=>{if(!K.view)return{s:order.find(s=>K.mouse.x>s.x&&K.mouse.x<s.x+s.w&&K.mouse.y>ROD&&K.mouse.y<ROD+s.len)};const s=K.view,c=size(s);let y=ROD;if(K.mouse.x>s.x&&K.mouse.x<s.x+s.w)for(const r of s.rows){y+=r.h*c;if(K.mouse.y<y)return{it:K.mouse.y>ROD?r.it:null}}return{}}
+cv.onpointermove=()=>{const f=find();K.hover=f.s||null;K.item=f.it||null;cv.style.cursor=f.s||f.it?'pointer':'default'}
+cv.onclick=()=>{const f=find();if(f.s)K.go(f.s);else if(f.it)K.toggle(f.it)}
+K.start(step)
+</script></body></html>

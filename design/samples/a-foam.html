@@ -1,0 +1,149 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Endod sample A, Foam</title><link rel="stylesheet" href="kit.css">
+<style>
+:root{--out:#0d0719;--outink:#b9aed6;--bg:radial-gradient(120% 120% at 70% 30%,#2c1858,#180d33 60%,#120926);--bg2:#1a0f38;--ink:#f6f1ff;--dim:#b5a6d8;--line:#ffffff1f;--soft:#ffffff14;--foot:#150b2ecc;--go:#ffbe2e;--go2:#ffbe2e;--ongo:#2a1400;--mark:#ff5fb0;--eye:#2c1858;--r:25px;--tr:50%;--tickin:#ffbe2e}
+.labels button{text-align:center;font-size:15px;border-radius:50%;width:140px;margin-left:-70px;margin-top:-26px;height:52px}.labels b{font-weight:600;font-size:15px;line-height:1.2}.labels span{font-weight:800;font-size:27px;letter-spacing:-.03em;line-height:1.15}
+.labels .s b{font-size:12.5px}.labels .s span{font-size:18px}
+.names span{position:absolute;left:0;top:0;width:120px;margin-left:-60px;margin-top:-17px;text-align:center;font-size:12.5px;line-height:17px;font-weight:600;pointer-events:none;opacity:0;white-space:nowrap}.names i{display:block;font-style:normal;font-weight:500;opacity:.85}.names .on{color:#2a1400}
+</style><body><div id="win"><canvas></canvas><div class="names"></div></div><p class="other">Sample A, Foam. <a href="b-tibeb.html">See sample B</a></p><script src="kit.js"></script><script>
+// One world, seven bubbles. Opening a section moves the camera into its bubble.
+const at={caches:[575,205,150],projects:[880,322,163],ai:[655,478,118],files:[1090,150,88],apps:[338,168,86],startup:[865,590,84],security:[1072,566,94]}
+const order=['projects','caches','ai','files','apps','startup','security'].map(i=>SECTIONS.find(s=>s.id===i))
+K.labels(order)
+const rand=s=>{let h=7;for(const c of s)h=(h*31+c.charCodeAt(0))>>>0;return h%1000/1000}
+// Puts circles as close to the middle as they fit. The label keeps its place when hole is above 0.
+function pack(rs,hole){const p=[];for(const r of rs){let best;for(let d=hole?hole+r:0;!best;d+=.012)for(let k=0;k<60;k++){const a=k/60*6.283+d*9,x=Math.cos(a)*d,y=Math.sin(a)*d;if(p.every(q=>Math.hypot(q.x-x,q.y-y)>q.r+r+.018)){best={x,y,r};break}}p.push(best)}return p}
+// Around a label the circles share the ring evenly, each with room for its size.
+const ring=(rs,hole)=>{const R=Math.max(hole+rs[0],.9-rs[0]),o=rs.map((r,i)=>i%2?rs.length-1-(i>>1):i>>1).map(i=>({i,r:rs[i]})),all=o.reduce((a,q)=>a+q.r*2,0),gap=(6.283*R-all)/rs.length,p=[];let a=-1.2*R;for(const q of o){a+=q.r+gap/2;p[q.i]={x:Math.cos(a/R)*R,y:Math.sin(a/R)*R,r:q.r};a+=q.r+gap/2}return gap<.03?null:p}
+const inner=(list,hole,max)=>{const top=Math.sqrt(Math.max(...list.map(i=>i.v)));let k=max,p;for(;;k*=.96){const rs=list.map(i=>k*Math.max(.36,Math.sqrt(i.v)/top));p=hole?ring(rs,hole):pack(rs,0);if(!p)continue;if(Math.max(...p.map(q=>Math.hypot(q.x,q.y)+q.r))<.93)return p}}
+const B=[]
+for(const s of order){const[x,y,R]=at[s.id];s.b={s,hx:x,hy:y,x,y,R,r:0,vr:0,vx:0,vy:0,jx:0,jy:0,seed:rand(s.id),pop:-1};s.el.classList.toggle('s',R<100)
+  const l=[...s.items].sort((a,b)=>b.v-a.v),a=inner(l,R<100?.5:.47,.27),b=inner(l,0,.5)
+  s.kids=l.map((i,k)=>i.b={i,a:a[k],b:b[k],x:a[k].x*.3,y:a[k].y*.3,r:0,vr:0,vx:0,vy:0,jx:0,jy:0,gold:0,seed:rand(i.n),pop:-1})
+  for(const i of l){const e=i.el=document.createElement('span');e.innerHTML='<b></b><i></i>';e.firstChild.textContent=i.n.length>15?i.n.slice(0,14)+'…':i.n;$('.names').append(e)}}
+const cam={x:600,y:380,z:1,ox:600,oy:380},aim={...cam};let deep=0,T=0,last=null
+K.hooks.go=s=>{if(s){last=s;Object.assign(aim,{x:s.b.hx,y:s.b.hy,z:305/s.b.R,ox:838,oy:378});K.blip(160,.07,90,.25)}else{Object.assign(aim,{x:600,y:380,z:1,ox:600,oy:380});K.blip(110,.05,190,.2)}}
+K.hooks.gone=i=>{i.b.pop=0;K.blip(380+500/(1+i.v),.12,90,.11);for(const k of i.sec.kids)if(k!==i.b){const dx=k.x-i.b.x,dy=k.y-i.b.y,d=Math.hypot(dx,dy)||1,f=Math.max(0,1-d)*.03;k.vx+=dx/d*f;k.vy+=dy/d*f}
+  for(const s of order)if(s!==i.sec){const dx=s.b.x-i.sec.b.x,dy=s.b.y-i.sec.b.y,d=Math.hypot(dx,dy);s.b.vx+=dx/d*120/d;s.b.vy+=dy/d*120/d}}
+const sx=x=>(x-cam.x)*cam.z+cam.ox,sy=y=>(y-cam.y)*cam.z+cam.oy
+function step(dt){const n=Math.max(1,Math.round(dt*60));for(let q=0;q<n;q++){T+=1/60
+  const e=still?1:.085;cam.z*=Math.pow(aim.z/cam.z,e);for(const k of['x','y','ox','oy'])cam[k]+=(aim[k]-cam[k])*e
+  deep+=((K.view?1:0)-deep)*(still?1:.08)
+  const m={x:(K.mouse.x-cam.ox)/cam.z+cam.x,y:(K.mouse.y-cam.oy)/cam.z+cam.y}
+  for(const s of order){const b=s.b,f=still?0:4,p=b.seed*40,hx=b.hx+Math.sin(T*.6+p)*f,hy=b.hy+Math.cos(T*.5+p)*f,hot=K.hover===s
+    b.vx+=(hx-b.x)*.018;b.vy+=(hy-b.y)*.018
+    if(!K.view&&!hot){const o=K.hover?K.hover.b:null;if(o){const dx=b.x-o.x,dy=b.y-o.y,d=Math.hypot(dx,dy),k=1-(d-b.r-o.r)/60;if(k>0){b.vx+=dx/d*k*.28;b.vy+=dy/d*k*.28}}}
+    b.vx*=.9;b.vy*=.9;b.x+=b.vx;b.y+=b.vy
+    b.vr=(b.vr+(b.R*(hot?1.07:1)-b.r)*.05)*.83;b.r=Math.max(.1,b.r+b.vr);b.jx+=(b.vx*.03-b.jx)*.12;b.jy+=(b.vy*.03-b.jy)*.12
+    const mine=s===last?deep:0
+    for(const k of s.kids){if(k.pop>=0){k.pop+=1/48;continue}
+      const tx=k.a.x+(k.b.x-k.a.x)*mine,ty=k.a.y+(k.b.y-k.a.y)*mine,tr=k.a.r+(k.b.r-k.a.r)*mine,w=still?0:.012,h=K.item===k.i
+      const spin=still||mine>.5?0:T*.05*(1-mine)*(b.seed>.5?1:-1),c=Math.cos(spin),n2=Math.sin(spin),rx=tx*c-ty*n2,ry=tx*n2+ty*c
+      k.vx+=(rx+Math.sin(T*.8+k.seed*40)*w-k.x)*.022;k.vy+=(ry+Math.cos(T*.7+k.seed*60)*w-k.y)*.022
+      const dx=k.x-(m.x-b.x)/b.R,dy=k.y-(m.y-b.y)/b.R,d=Math.hypot(dx,dy)||1,near=1-(d-k.r)/.12;if(near>0&&!h&&d>k.r){k.vx+=dx/d*near*.0016;k.vy+=dy/d*near*.0016}
+      k.vx*=.89;k.vy*=.89;k.x+=k.vx;k.y+=k.vy;k.vr=(k.vr+(tr*(h?1.08:1)-k.r)*.05)*.83;k.r=Math.max(.002,k.r+k.vr);k.jx+=(k.vx*9-k.jx)*.12;k.jy+=(k.vy*9-k.jy)*.12
+      k.gold+=((k.i.sel&&!k.i.ok?1:0)-k.gold)*.07}}}}
+const cv=$('canvas'),gl=cv.getContext('webgl2',{premultipliedAlpha:true,alpha:true,antialias:false,preserveDrawingBuffer:true})
+const vs=`#version 300 es
+uniform vec4 A;uniform vec2 S;out vec2 q0;void main(){vec2 k=(vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.)*1.65,p=A.xy+k*A.z;q0=k;gl_Position=vec4(p.x/S.x*2.-1.,1.-p.y/S.y*2.,0,1);}`
+const fs=`#version 300 es
+precision highp float;in vec2 q0;out vec4 o;uniform vec4 A,B,C;uniform float T;float sat(float x){return clamp(x,0.,1.);}
+    float rnd(float i) { return fract(sin(i * 127.1 + 11.7) * 43758.5453); }
+    void over(inout vec4 c, vec3 rgb, float a) { a = sat(a); c = vec4(rgb * a, a) + c * (1.0 - a); }
+    void shine(inout vec4 c, vec3 rgb, float a) { c.rgb += rgb * sat(a); c.a = sat(c.a + sat(a) * 0.6); }
+    // The colors a thin film of soap makes, kept between blue, violet and pink with a little green.
+    vec3 film(float a, float d, float t, float seed) {
+      float k = a / 6.2832 + 0.06 * sin(a * 3.0 + t * 0.5 + seed) + 0.05 * sin(d * 9.0 - t * 0.7 + seed) + t * 0.012;
+      vec3 s[6] = vec3[6](vec3(.98,.20,.86), vec3(.55,.16,1.), vec3(.16,.85,.80), vec3(.60,.14,.95), vec3(.92,.20,.42), vec3(.15,.50,1.));
+      float f = fract(k) * 6.0; int i = int(f); float m = smoothstep(0.0, 1.0, f - float(i));
+      return mix(s[i % 6], s[(i + 1) % 6], m);
+    }
+    void main() {
+      float t = T, seed = A.w, pop = B.z, pr = sat(pop);
+      bool popping = pop >= 0.0;
+      vec2 q = q0;
+      float s = length(C.xy);
+      if (s > 0.001) { vec2 n = C.xy / s; float al = dot(q, n); s = min(s, 0.11); q = n * al / (1.0 + s) + (q - n * al) * (1.0 + s * 0.6); }
+      float grow = 1.0 + 0.2 * (1.0 - pow(1.0 - pr, 3.0));
+      vec2 g = q / grow;
+      float a = atan(g.y, g.x), amp = 1.0 + pr * 5.0;
+      float wob = amp * (0.011 * sin(a * 3.0 + t * 1.3 + seed) + 0.008 * sin(a * 5.0 - t * 1.7 + seed * 2.0) + 0.012 * sin(a * 2.0 + t * 0.9 + seed));
+      float d = length(g) / (1.0 + wob), px = 1.2 / A.z;
+      float inside = smoothstep(1.0 + px, 1.0 - px, d);
+      vec4 c = vec4(0.0);
+      float grey = B.x > 1.5 ? 0.85 : 0.0;
+      vec3 color = film(a, d, t, seed), inner = film(a + 2.2, d * 0.7, -t * 0.8, seed + 3.0);
+      float lum = dot(color, vec3(.3, .5, .2)); color = mix(color, vec3(lum * 0.9 + 0.12), grey); inner = mix(inner, vec3(0.4), grey);
+      if (inside > 0.0) {
+        vec3 body = B.x > 0.5 ? vec3(.10, .16, .30) : vec3(.13, .07, .33);
+        body = mix(body, vec3(.16), grey);
+        over(c, body * (1.25 - 0.5 * d), C.w);
+        over(c, inner, 0.10 + 0.16 * smoothstep(0.2, 1.0, d));
+        if (B.y > 0.01) {
+          float y = 1.06 - 2.12 * B.y + 0.05 * sin(g.x * 5.0 + t * 2.0 + seed) + 0.03 * sin(g.x * 9.0 - t * 1.4);
+          over(c, mix(vec3(1.0, .80, .25), vec3(1.0, .58, .10), sat((g.y - y) * 0.7)), smoothstep(y - px, y + px, g.y) * 0.96);
+        }
+        // Color gathers at the edge, where you look through more film.
+        shine(c, color, 0.85 * pow(d, 7.0));
+        shine(c, mix(color, vec3(1.0), 0.35), 0.8 * exp(-pow((d - 0.955) / 0.022, 2.0)));
+        // A window reflected at the top left, the floor at the bottom, and two small lights.
+        float w = smoothstep(0.60, 0.66, d) * smoothstep(0.90, 0.84, d) * smoothstep(0.62, 0.5, abs(a + 2.45)) * smoothstep(0.02, 0.05, abs(a + 2.5));
+        shine(c, mix(vec3(.30, .62, 1.), vec3(.6), grey), 0.42 * w);
+        float low = smoothstep(0.0, 0.05, length(g - vec2(0.06, -0.42)) - 1.12) * smoothstep(0.94, 0.9, d);
+        shine(c, mix(vec3(.80, .66, 1.), vec3(.7), grey), 0.16 * low);
+        shine(c, vec3(1.0), smoothstep(0.055, 0.03, length((g - vec2(-0.46, -0.52)) * mat2(.8, -.6, .6, .8) * vec2(0.6, 1.2))));
+        shine(c, vec3(1.0), 0.9 * smoothstep(0.03, 0.012, length(g - vec2(0.62, 0.56))));
+        shine(c, vec3(1.0), C.z * 0.06);
+        float keep = inside;
+        if (popping) {
+          // Holes open in the film and run into each other.
+          float hole = 10.0;
+          for (int i = 0; i < 5; i++) { float fi = float(i);
+            vec2 h = 0.5 * vec2(rnd(fi + seed) - 0.5, rnd(fi + seed + 9.0) - 0.5) * 1.5, e = g - h;
+            float grown = smoothstep(fi * 0.05, 0.62, pr) * (1.15 + 0.2 * rnd(fi + 20.0));
+            hole = min(hole, length(e) - grown - 0.07 * grown * sin(atan(e.y, e.x) * 5.0 + seed + fi * 2.));
+          }
+          float film_ = smoothstep(-px, px, hole);
+          // The ring lasts a little longer, then breaks into pieces.
+          float torn = sin(a * 5.0 + seed) + sin(a * 9.0 - seed * 2.0) + 0.8 * sin(a * 2.0 + seed * 3.0);
+          float ring = smoothstep(0.86, 0.93, d) * smoothstep(0.1, -0.1, torn - mix(3.4, -3.2, sat((pr - 0.3) / 0.55)));
+          shine(c, mix(color, vec3(1.0), 0.5), 0.9 * exp(-pow(hole / 0.03, 2.0)) * film_);
+          keep *= max(film_, ring);
+        }
+        c *= keep;
+      }
+      if (popping) {
+        for (int i = 0; i < 16; i++) { float fi = float(i);
+          float k = seed + fi * 3.7, ang = rnd(k) * 6.2832, far = 0.35 + 0.6 * rnd(k + 1.0) + pr * (0.25 + 0.45 * rnd(k + 2.0));
+          vec2 at = vec2(cos(ang), sin(ang)) * far + vec2(0.0, pr * pr * 0.22), e = q0 - at;
+          float size = (0.03 + 0.075 * pow(rnd(k + 3.0), 2.0)) * smoothstep(0.08, 0.25, pr) * (1.0 - 0.75 * pr);
+          vec2 n = vec2(cos(ang + 1.2), sin(ang + 1.2)); float al = dot(e, n); e = n * al * 0.7 + (e - n * al) * 1.25;
+          float dd = length(e) / max(size, 0.001);
+          if (dd < 1.15) {
+            float m = smoothstep(1.1, 0.95, dd);
+            vec4 drop = vec4(0.0);
+            over(drop, vec3(.30, .12, .80), 0.8);
+            shine(drop, film(ang + 1.0, dd, t, seed), 0.9 * pow(dd, 3.0));
+            shine(drop, vec3(1.0), smoothstep(0.3, 0.15, length(e / size - vec2(-0.3, -0.35))));
+            drop *= m; c = drop + c * (1.0 - drop.a);
+          }
+        }
+        c *= 1.0 - smoothstep(0.78, 1.0, pr);
+      }
+      o = c * B.w;
+    }
+`
+const sh=(t,s)=>{const x=gl.createShader(t);gl.shaderSource(x,s);gl.compileShader(x);if(!gl.getShaderParameter(x,gl.COMPILE_STATUS)){console.log(gl.getShaderInfoLog(x));document.title='ERR '+gl.getShaderInfoLog(x)}return x}
+const pr=gl.createProgram();gl.attachShader(pr,sh(gl.VERTEX_SHADER,vs));gl.attachShader(pr,sh(gl.FRAGMENT_SHADER,fs));gl.linkProgram(pr);gl.useProgram(pr)
+const U=Object.fromEntries(['A','B','C','T','S'].map(n=>[n,gl.getUniformLocation(pr,n)]));gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA)
+K.hooks.fit=()=>{const d=Math.min(2,devicePixelRatio*K.scale);cv.width=1200*d;cv.height=760*d;gl.viewport(0,0,cv.width,cv.height)}
+const quad=(x,y,r,b,kind,gold,alpha,thick,hot)=>{if(x+r*1.7<0||x-r*1.7>1200||y+r*1.7<0||y-r*1.7>760||alpha<.01)return;gl.uniform4f(U.A,x,y,r,b.seed*40);gl.uniform4f(U.B,kind,gold,b.pop,alpha);gl.uniform4f(U.C,b.jx,b.jy,hot?1:0,thick);gl.drawArrays(gl.TRIANGLE_STRIP,0,4)}
+K.hooks.draw=()=>{gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);gl.uniform2f(U.S,1200,760);gl.uniform1f(U.T,T)
+  for(const s of order){const b=s.b,x=sx(b.x),y=sy(b.y),r=b.r*cam.z,fade=s===last?1:1-deep;quad(x,y,r,b,0,0,fade,.22,K.hover===s)
+    s.el.style.transform=`translate(${x}px,${y}px) scale(${Math.min(1.2,b.r/b.R)})`;K.label(s)
+    for(const k of s.kids){const kx=x+k.x*r,ky=y+k.y*r,kr=k.r*r;if(k.pop<1)quad(kx,ky,kr,k,k.i.ok?1:0,k.gold,fade,.5,K.item===k.i)
+      const e=k.i.el,show=s===last&&k.pop<0&&kr>33?Math.max(0,deep*1.6-.6):0;if(show||e.style.opacity!=='0'){e.style.opacity=show;e.style.transform=`translate(${kx}px,${ky}px)`;e.lastChild.textContent=s.count?'':gb(k.i.v)+' GB';if(s.count)e.style.marginTop='-9px';e.classList.toggle('on',k.gold>.6)}}}}
+const hit=()=>{if(!K.view||deep<.6)return;const b=K.view.b,x=sx(b.x),y=sy(b.y),r=b.r*cam.z;return K.view.kids.find(k=>k.pop<0&&Math.hypot(x+k.x*r-K.mouse.x,y+k.y*r-K.mouse.y)<k.r*r)?.i}
+cv.onpointermove=()=>{K.item=hit();let h=null;if(!K.view)h=order.find(s=>Math.hypot(s.b.x-K.mouse.x,s.b.y-K.mouse.y)<s.b.r)||null;K.hover=h;cv.style.cursor=h||K.item?'pointer':'default'}
+cv.onclick=()=>{const i=hit();if(i)K.toggle(i);else if(!K.view&&K.hover)K.go(K.hover)}
+K.start(step)
+</script></body></html>
