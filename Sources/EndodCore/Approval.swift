@@ -2,23 +2,25 @@ import Foundation
 import LocalAuthentication
 import Security
 
-/// Asking the person before a change. One macOS dialog, which takes Touch ID or the password.
-/// The same approval then runs the change's administrator commands, so they don't ask a second time.
+/// Asking the person before a change. Touch ID (or the account password) for changes to their own account.
+/// Changes that need an administrator get macOS's administrator dialog instead, once, and that approval
+/// runs all of the change's administrator commands.
 public enum Approval {
   private static let lock = NSLock()
   nonisolated(unsafe) private static var granted: (ref: AuthorizationRef, at: Date)?
 
   /// Asks for Touch ID or the Mac's password. False when the person cancels or there is no way to ask.
-  /// The reason finishes the sentence "Endod will …".
-  public static func ask(_ reason: String) -> Bool {
+  /// The reason finishes the sentence "Endod is trying to …".
+  public static func ask(_ reason: String) -> Bool { local(reason) }
+
+  /// Asks macOS for administrator rights, once. Nil when this way isn't available; false when cancelled.
+  static func admin(_ reason: String) -> Bool? {
     var made: AuthorizationRef?
-    guard AuthorizationCreate(nil, nil, [], &made) == errAuthorizationSuccess, let ref = made else { return local(reason) }
-    let status = copyAdmin(ref, prompt: "Endod will \(reason).")
-    switch status {
+    guard AuthorizationCreate(nil, nil, [], &made) == errAuthorizationSuccess, let ref = made else { return nil }
+    switch copyAdmin(ref, prompt: reason) {
     case errAuthorizationSuccess: keep(ref); return true
-    case errAuthorizationCanceled: AuthorizationFree(ref, []); return false
-    // Someone who isn't an administrator can still approve changes to their own account.
-    default: AuthorizationFree(ref, []); return local(reason)
+    case errAuthorizationCanceled, errAuthorizationDenied: AuthorizationFree(ref, []); return false
+    default: AuthorizationFree(ref, []); return nil
     }
   }
 

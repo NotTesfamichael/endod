@@ -64,10 +64,8 @@ public enum Shell {
     if getuid() == 0 { return run("/bin/sh", ["-c", script]) }
     // Use the approval just given (Touch ID or password), so macOS doesn't ask a second time.
     if let ref = Approval.recent(), let result = Approval.runAsAdmin(script, with: ref) { return result }
-    if Approval.recent() == nil {
-      guard Approval.ask(reason.replacingOccurrences(of: "Endod wants to ", with: "").trimmingCharacters(in: CharacterSet(charactersIn: "."))) else {
-        return Result(status: 1, output: "You cancelled, so nothing changed.")
-      }
+    if Approval.recent() == nil, let yes = Approval.admin(reason) {
+      guard yes else { return Result(status: 1, output: "You cancelled the password prompt, so nothing changed.") }
       if let ref = Approval.recent(), let result = Approval.runAsAdmin(script, with: ref) { return result }
     }
     // The older way, with macOS's own password prompt, if the one above isn't available.

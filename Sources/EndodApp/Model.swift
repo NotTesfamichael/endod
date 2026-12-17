@@ -318,8 +318,10 @@ import SwiftUI
   // MARK: - Settings
 
   /// Asks for Touch ID or the Mac's password, then makes the change. Cancelling changes nothing.
-  /// The reason finishes the sentence "Endod is trying to …".
-  func approved(_ reason: String, _ change: @escaping @MainActor () -> Void) {
+  /// The reason finishes the sentence "Endod is trying to …". A change that needs an administrator
+  /// skips this, because macOS asks for the password itself and two prompts would ask twice.
+  func approved(_ reason: String, admin: Bool = false, _ change: @escaping @MainActor () -> Void) {
+    if admin { change(); return }
     Task.detached(priority: .userInitiated) {
       let yes = Approval.ask(reason)
       await MainActor.run { if yes { change() } else { self.say("Nothing changed.") } }
@@ -342,7 +344,7 @@ import SwiftUI
 
   func set(_ group: Startup.Group, _ on: Bool) {
     guard !dry else { dryToast("It would turn \(on ? "on" : "off") \(plural(group.jobs.count, "item")) of \(group.name)."); return }
-    approved("turn \(on ? "on" : "off") \(group.name) at login") { self.apply(group, on) }
+    approved("turn \(on ? "on" : "off") \(group.name) at login", admin: group.needsPassword) { self.apply(group, on) }
   }
   private func apply(_ group: Startup.Group, _ on: Bool) {
     busy = group.id
@@ -354,7 +356,7 @@ import SwiftUI
   }
   func firewall() {
     guard !dry else { dryToast("It would turn the firewall on."); return }
-    approved("turn on the firewall") { self.applyFirewall() }
+    approved("turn on the firewall", admin: true) { self.applyFirewall() }
   }
   private func applyFirewall() {
     Task.detached {
@@ -374,7 +376,8 @@ import SwiftUI
     } catch { say(error.localizedDescription) }
   }
   func undo(_ entry: History.Entry) {
-    approved("undo \(entry.title)") { self.applyUndo(entry) }
+    let admin = entry.kind == .startup && groups.first(where: { $0.id == entry.subject })?.needsPassword == true
+    approved("undo \(entry.title)", admin: admin) { self.applyUndo(entry) }
   }
   private func applyUndo(_ entry: History.Entry) {
     do {
