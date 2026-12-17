@@ -1,29 +1,59 @@
 #!/bin/zsh
-# Builds build/Endod.dmg: Endod.app next to an Applications link, to drag and drop.
-# Run scripts/build-app.sh first.
+# Builds build/Endod.dmg: a window with Endod, an arrow and Applications, to drag and drop.
+# Run scripts/build-app.sh first. Finder lays the window out, so macOS may ask once
+# to let Terminal control Finder.
 set -e
 cd "${0:A:h}/.."
 app=build/Endod.app
 [[ -d $app ]] || { echo "Run scripts/build-app.sh first."; exit 1; }
 version=$(/usr/libexec/PlistBuddy -c "Print CFBundleShortVersionString" $app/Contents/Info.plist)
-stage=build/dmg
-/bin/rm -rf $stage build/Endod.dmg
-/bin/mkdir -p $stage
+name="Endod $version"
+stage=build/dmg rw=build/Endod-rw.dmg
+/bin/rm -rf $stage $rw build/Endod.dmg
+/bin/mkdir -p $stage/.background
 /bin/cp -R $app $stage/
 /bin/ln -s /Applications $stage/Applications
-cat > "$stage/Read me first.txt" <<TXT
-Endod $version
+swift scripts/dmg-background.swift $stage/.background
+tiffutil -cathidpicheck $stage/.background/background.png $stage/.background/background@2x.png -out $stage/.background/background.tiff >/dev/null
+/bin/rm $stage/.background/*.png
 
-1. Drag Endod onto Applications.
-2. Endod isn't signed by Apple yet, so the first time:
-   open Applications, Control-click Endod and choose Open, then Open again.
-   If macOS still refuses, open System Settings > Privacy & Security
-   and click Open Anyway next to Endod.
-3. Dry run is on at first: Endod only shows what it would do.
-   Turn it off at the bottom of the window when you want to clean for real.
-
-Needs macOS 15 or later. Works on Apple silicon and Intel.
-TXT
-hdiutil create -volname "Endod" -srcfolder $stage -fs HFS+ -format UDZO -ov build/Endod.dmg >/dev/null
+# A writable image first, so Finder can save the window layout into it.
+[[ -d "/Volumes/$name" ]] && hdiutil detach -quiet "/Volumes/$name"
+hdiutil create -volname "$name" -srcfolder $stage -fs HFS+ -format UDRW -ov $rw >/dev/null
 /bin/rm -rf $stage
+mount=$(hdiutil attach -readwrite -noverify -noautoopen $rw | grep -o "/Volumes/.*$")
+osascript <<APPLESCRIPT
+tell application "Finder"
+  tell disk "$name"
+    open
+    set current view of container window to icon view
+    set toolbar visible of container window to false
+    set statusbar visible of container window to false
+    set the bounds of container window to {200, 120, 840, 548}
+    set opts to the icon view options of container window
+    set arrangement of opts to not arranged
+    set icon size of opts to 112
+    set text size of opts to 13
+    set background picture of opts to file ".background:background.tiff"
+    set position of item "Endod.app" of container window to {170, 186}
+    set position of item "Applications" of container window to {470, 186}
+    close
+    open
+    set the bounds of container window to {200, 120, 840, 548}
+    update without registering applications
+    delay 3
+    close
+  end tell
+end tell
+APPLESCRIPT
+# Finder writes the layout a moment later.
+for i in {1..20}; do [[ -f "$mount/.DS_Store" ]] && break; sleep 0.5; done
+sleep 1
+# The volume icon goes in last: Finder drops it while laying out the window.
+/bin/cp build/Endod.icns "$mount/.VolumeIcon.icns"
+SetFile -a C "$mount" 2>/dev/null || true
+sync
+hdiutil detach -quiet "$mount"
+hdiutil convert $rw -format UDZO -imagekey zlib-level=9 -o build/Endod.dmg >/dev/null
+/bin/rm -f $rw
 echo "Built build/Endod.dmg ($(du -h build/Endod.dmg | cut -f1 | xargs))"
