@@ -15,7 +15,7 @@ import SwiftUI
   }
   struct Toast: Equatable { var text: String; var button: String?; let id = UUID(); var action: (() -> Void)?
     static func == (a: Toast, b: Toast) -> Bool { a.id == b.id } }
-  enum Info: Equatable { case item(String), ai(String), tweak(String), startup(String), check(String), autopilot(Autopilot.Job), entry(String) }
+  enum Info: Equatable { case item(String), selection, ai(String), tweak(String), startup(String), check(String), autopilot(Autopilot.Job), entry(String) }
 
   var page = Page.overview
   var phase = Phase.idle
@@ -28,6 +28,7 @@ import SwiftUI
   /// Everything the cleaning window shows.
   struct Job {
     var items: [Item]
+    var dry = true
     var lines: [Receipt.Line] = []
     var step = "Starting"
     var live: Int64 = 0
@@ -60,6 +61,11 @@ import SwiftUI
   var word = ""
   var sort = "size"
   var fileTab = "large"
+  var appTab = "installed"
+  var appWord = ""
+  var appSort = "size"
+  /// The files chosen for each app, when the person changed them.
+  var choices: [String: Set<String>] = [:]
   var startupTab = "items"
   var tweakGroup = Tweaks.groups[0]
   var mapPath = home
@@ -80,6 +86,7 @@ import SwiftUI
   var active = true
 
   let sea = Sea()
+  let soap = Soap()
   private var engine: Engine?
   private var stopCleaning = false
   private var mapCache: (String, [Dir], [Item])?
@@ -125,8 +132,9 @@ import SwiftUI
   var picked: [Item] {
     guard let section = page.section else { return [] }
     let list = section == .map ? map().1 : items(section)
-    return list.filter { selected.contains($0.id) && $0.selectable }
+    return list.filter { selected.contains($0.id) && $0.selectable }.map(chosen)
   }
+  func chosen(_ item: Item) -> Item { choices[item.id].map(item.choosing) ?? item }
   func bytes(_ items: [Item]) -> Int64 { items.reduce(0) { $0 + $1.bytes } }
   var projects: [Item] {
     items(.projects).filter { $0.locked == nil && $0.months >= minimumAge && (word.isEmpty || $0.detail.localizedCaseInsensitiveContains(word)) }
@@ -154,7 +162,13 @@ import SwiftUI
   func toggle(_ item: Item) {
     guard item.selectable else { show(.item(item.id)); return }
     if !selected.insert(item.id).inserted { selected.remove(item.id) }
+    summarize()
     if item.section == .caches { settings.chosen = items(.caches).filter { selected.contains($0.id) && !$0.method.permanentChoice }.map(\.id) }
+  }
+  /// With several things selected, the details describe the whole selection.
+  func summarize() {
+    let many = picked.count > 1
+    if many, page != .map { withAnimation(.smoothly) { info = .selection } } else if info == .selection { withAnimation(.smoothly) { info = nil } }
   }
   func say(_ text: String, button: String? = nil, action: (() -> Void)? = nil) {
     let toast = Toast(text: text, button: button, action: action)
@@ -174,6 +188,10 @@ import SwiftUI
     progress = (0, 0, "")
     let engine = Engine()
     self.engine = engine
+    live = false
+    following?.cancel()
+    // Starts before the scan, so nothing that changes meanwhile is missed.
+    watcher = Watcher([home, "/Applications", "/Library/LaunchAgents", "/Library/LaunchDaemons"])
     let poll = Task {
       while !Task.isCancelled { self.progress = engine.progress(); try? await Task.sleep(for: .milliseconds(80)) }
     }
@@ -181,7 +199,7 @@ import SwiftUI
       let result = engine.scan { part in Task { @MainActor in self.receive(part) } }
       await MainActor.run {
         poll.cancel()
-        if let result { self.receive(result) } else { withAnimation(.smoothly) { self.phase = self.findings == nil ? .idle : .done } }
+        if let result { self.receive(result); self.follow() } else { withAnimation(.smoothly) { self.phase = self.findings == nil ? .idle : .done } }
       }
     }
   }
@@ -203,6 +221,55 @@ import SwiftUI
       findings = part
       if !part.pending.contains(.caches) { phase = .done; free = Disk.free() }
     }
+    if part.pending.isEmpty { follow() }
+  }
+
+  // MARK: - Staying in step with the disk
+
+  private var watcher: Watcher?
+  private var syncing = false
+  private var following: Task<Void, Never>?
+  private(set) var live = false
+
+  /// Watches the disk after a scan, so changes made in Finder or Terminal show up here.
+  private func follow() {
+    live = true
+    following?.cancel()
+    following = Task {
+      while !Task.isCancelled {
+        try? await Task.sleep(for: .seconds(2))
+        if NSApp.isActive || sheet == .cleaning { sync() }
+      }
+    }
+  }
+  func sync(soon: Bool = false) {
+    guard !syncing, phase == .done, sheet != .cleaning, let watcher, let now = findings, now.pending.isEmpty else { return }
+    let changed = watcher.take()
+    if changed.isEmpty { return }
+    syncing = true
+    let engine = Engine()
+    Task.detached(priority: .utility) {
+      let patch = engine.patch(now, changed)
+      await MainActor.run { if !patch.isEmpty, self.findings?.scan.root === now.scan.root { Engine.apply(patch) } }
+      let next = patch.matters || patch.projects || patch.apps ? engine.update(now, patch) : nil
+      await MainActor.run {
+        self.syncing = false
+        // A new scan may have started meanwhile. Its result is newer.
+        guard self.phase == .done, let current = self.findings, current.scan.root === now.scan.root else { return }
+        self.free = Disk.free()
+        guard let next else { return }
+        withAnimation(.smoothly) {
+          self.mapCache = nil
+          self.findings = next
+          self.groups = next.groups
+          let ids = Set(next.items.map(\.id))
+          self.selected = self.selected.filter { ids.contains($0) || $0.hasPrefix("map:") }
+          while self.mapPath != home, next.scan.dir(self.mapPath) == nil { self.mapPath = self.mapPath.folder }
+          if case .item(let id) = self.info, !ids.contains(id), !id.hasPrefix("map:") { self.info = nil }
+          if self.info == .selection, self.picked.count < 2 { self.info = nil }
+        }
+      }
+    }
   }
 
   // MARK: - Cleaning
@@ -212,10 +279,11 @@ import SwiftUI
     guard !list.isEmpty, sheet == nil else { return }
     withAnimation(.smoothly) { sheet = .review(list.sorted { $0.bytes > $1.bytes }) }
   }
-  func clean(_ items: [Item]) {
+  /// `real` cleans this once, even when dry run is on.
+  func clean(_ items: [Item], real: Bool = false) {
     stopCleaning = false
-    let cleaner = Cleaner(dry: dry)
-    job = Job(items: items)
+    let cleaner = Cleaner(dry: dry && !real)
+    job = Job(items: items, dry: cleaner.dry)
     withAnimation(.smoothly) { sheet = .cleaning }
     Task.detached(priority: .userInitiated) {
       let receipt = cleaner.run(items, stop: { DispatchQueue.main.sync { self.stopCleaning } }) { _, _ in
@@ -231,7 +299,10 @@ import SwiftUI
           self.sheet = .receipt(receipt)
           if !receipt.dry {
             let done = Set(receipt.lines.filter(\.outcome.good).map(\.id))
-            self.findings?.items.removeAll { done.contains($0.id) }
+            // An app that was only reset is still installed.
+            let reset = Set(items.filter { $0.id.hasPrefix("app:") && !$0.removesApp }.map(\.id))
+            self.findings?.items.removeAll { done.contains($0.id) && !reset.contains($0.id) }
+            done.forEach { self.choices[$0] = nil }
             self.selected.subtract(done)
             self.info = nil
             self.mapCache = nil
@@ -239,6 +310,7 @@ import SwiftUI
           }
         }
         self.refresh()
+        self.sync(soon: true)
       }
     }
   }

@@ -49,6 +49,7 @@ struct Root: View {
   @Environment(\.colorScheme) private var scheme
   @Environment(\.accessibilityReduceMotion) private var still
   @AppStorage("look") private var look = "light"
+  @AppStorage("macPointer") private var macPointer = false
   @State private var visible = true
   @State private var front = true
   @Namespace private var space
@@ -69,7 +70,7 @@ struct Root: View {
     .overlay { if model.sheet != nil { SheetView() } }
     .overlay { if model.searching { Search() } }
     .overlay(alignment: .bottom) { toast(theme) }
-    .font(.system(size: 13)).foregroundStyle(theme.ink)
+    .font(.system(size: 13)).foregroundStyle(theme.ink).pointer(.arrow)
     // One fixed size, so every column has a known width and nothing can collide.
     .frame(width: Root.size.width, height: Root.size.height).background(theme.window).ignoresSafeArea()
     .frame(width: Root.size.width, height: Root.size.height - 28)
@@ -94,11 +95,15 @@ struct Root: View {
   private func toolbar(_ theme: Theme) -> some View {
     HStack(spacing: 8) {
       (Text("endod / ").foregroundStyle(theme.dim) + Text(model.page.command).fontWeight(.semibold)).font(.system(size: 12))
+      if model.live {
+        HStack(spacing: 5) { Circle().fill(oklch(0.68, 0.17, 150)).frame(width: 7, height: 7); Text("Live") }.font(.system(size: 11, weight: .medium)).foregroundStyle(theme.dim)
+          .padding(.leading, 6).help("Changes you make in Finder or Terminal show up here by themselves.").transition(.opacity)
+      }
       Spacer()
       Button { model.searching = true } label: {
         HStack { Text("Search"); Spacer(); Text("⌘K").font(.system(size: 11)).opacity(0.75) }.foregroundStyle(theme.dim).padding(.horizontal, 12).frame(width: 200, height: 32).background(theme.card, in: .rect(cornerRadius: 11, style: .continuous)).shadow(color: theme.shadow, radius: 5, y: 2)
-      }.buttonStyle(.plain)
-      Menu { Picker("Look", selection: $look) { Text("Light").tag("light"); Text("Dark").tag("dark"); Text("Same as macOS").tag("auto") }.pickerStyle(.inline) } label: { Image(systemName: "circle.lefthalf.filled") }
+      }.buttonStyle(Plain())
+      Menu { Picker("Look", selection: $look) { Text("Light").tag("light"); Text("Dark").tag("dark"); Text("Same as macOS").tag("auto") }.pickerStyle(.inline); Toggle("Use the macOS pointer", isOn: $macPointer) } label: { Image(systemName: "circle.lefthalf.filled") }
         .menuStyle(.button).buttonStyle(Round()).menuIndicator(.hidden).accessibilityLabel("Look")
     }.padding(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 18)).frame(height: 56).background(WindowDragGesture2())
   }
@@ -107,7 +112,7 @@ struct Root: View {
     if let t = model.toast {
       HStack(spacing: 14) {
         Text(t.text).fixedSize(horizontal: false, vertical: true)
-        if let b = t.button { Button(b) { t.action?() }.buttonStyle(.plain).fontWeight(.semibold).foregroundStyle(Theme.gold) }
+        if let b = t.button { Button(b) { t.action?() }.buttonStyle(Plain()).fontWeight(.semibold).foregroundStyle(Theme.gold) }
       }.font(.system(size: 13)).foregroundStyle(.white).padding(.horizontal, 18).padding(.vertical, 12).frame(maxWidth: 560)
         .background(oklch(0.2, 0.02, theme.hue), in: .rect(cornerRadius: 16, style: .continuous)).shadow(color: .black.opacity(0.3), radius: 16, y: 8)
         .padding(.bottom, 84).transition(.move(edge: .bottom).combined(with: .opacity))
@@ -149,7 +154,7 @@ struct Sidebar: View {
       .padding(.horizontal, 11).frame(height: 32)
       .background { if on { RoundedRectangle(cornerRadius: 11, style: .continuous).fill(theme.card).shadow(color: theme.shadow, radius: 6, y: 3).matchedGeometryEffect(id: "nav", in: space) } }
       .contentShape(.rect)
-    }.buttonStyle(.plain).accessibilityAddTraits(on ? .isSelected : [])
+    }.buttonStyle(Plain()).accessibilityAddTraits(on ? .isSelected : [])
   }
   private var gauge: some View {
     let used = Double(model.total - model.free) / Double(model.total)
@@ -176,7 +181,7 @@ struct Dock: View {
     @Bindable var model = model
     HStack(spacing: 14) {
       Text("›").font(.system(size: 17, weight: .bold)).foregroundStyle(Theme.amber)
-      Text(command).font(.system(size: 13)).lineLimit(1).truncationMode(.tail).textSelection(.enabled)
+      Text(command).font(.system(size: 13)).lineLimit(1).truncationMode(.tail).textSelection(.enabled).pointer(.text)
       Spacer(minLength: 8)
       Button { model.copy(command) } label: { Image(systemName: "square.on.square") }.buttonStyle(Round()).accessibilityLabel("Copy command")
       Toggle(isOn: $model.dry) { Text("Dry run") }.toggleStyle(CheckStyle())
@@ -214,12 +219,13 @@ struct Dock: View {
   }
   private var review: some View {
     let picked = model.picked
-    return Button(picked.isEmpty ? "Review" : "\(model.dry ? "Preview" : "Review") \(size(model.bytes(picked)))") { model.review() }.buttonStyle(Pill(main: true)).disabled(picked.isEmpty)
+    let word = model.page == .apps && (picked.isEmpty ? model.appTab == "installed" : picked.contains(where: \.removesApp)) ? "Uninstall" : "Review"
+    return Button(picked.isEmpty ? word : "\(word) \(size(model.bytes(picked)))") { model.review() }.buttonStyle(Pill(main: true)).disabled(picked.isEmpty)
   }
 }
 struct CheckStyle: ToggleStyle {
   func makeBody(configuration: Configuration) -> some View {
-    Button { configuration.isOn.toggle() } label: { HStack(spacing: 7) { Check(on: configuration.isOn); configuration.label } }.buttonStyle(.plain).accessibilityAddTraits(.isToggle).accessibilityValue(configuration.isOn ? "On" : "Off")
+    Button { configuration.isOn.toggle() } label: { HStack(spacing: 7) { Check(on: configuration.isOn); configuration.label } }.buttonStyle(Plain()).accessibilityAddTraits(.isToggle).accessibilityValue(configuration.isOn ? "On" : "Off")
   }
 }
 
@@ -245,20 +251,24 @@ struct SheetView: View {
   @ViewBuilder private var content: some View {
     switch model.sheet {
     case .review(let items):
+      let uninstall = items.contains(where: \.removesApp), open = items.filter { $0.removesApp && $0.tag == "Open now" }
       let total = size(model.bytes(items)), trash = items.filter { $0.method == .trash }, gone = items.count - trash.count
-      title(model.dry ? "Preview \(total)" : trash.isEmpty ? "Delete \(total)?" : gone == 0 ? "Move \(total) to the Trash?" : "Clean \(total)?",
-        model.dry ? "Dry run is on. Endod checks every item and tells you what would happen, without changing anything."
+      title(uninstall ? (items.count == 1 ? "Uninstall \(items[0].name)?" : "Uninstall \(plural(items.filter(\.removesApp).count, "app"))?") : model.dry ? "Preview \(total)" : trash.isEmpty ? "Delete \(total)?" : gone == 0 ? "Move \(total) to the Trash?" : "Clean \(total)?",
+        uninstall ? "\(total) and \(plural(items.reduce(0) { $0 + $1.paths.count }, "item")) go to the Trash. You can put them back from History until you empty it. Endod asks for your password first.\(open.isEmpty ? "" : " \(open.map(\.name).joined(separator: ", ")) will be asked to quit, so save your work.")"
+        : model.dry ? "Dry run is on. The preview checks every item and changes nothing. You can also do it for real, just this once."
         : trash.isEmpty ? (items.contains { $0.caution } ? "Read the notes in red first. Deleted files can't be put back." : "These files are deleted right away. Apps and tools rebuild them when needed.")
         : gone == 0 ? "The space comes back when you empty the Trash. Until then, you can put everything back from History." : "\(plural(trash.count, "item")) go to the Trash. The rest is deleted right away.")
       list(items) { i in
         HStack {
-          VStack(alignment: .leading, spacing: 1) { Text(i.name).fontWeight(.medium); Text(i.command.first ?? "").font(.system(size: 11)).foregroundStyle(theme.dim).lineLimit(1).truncationMode(.middle).help(i.command.joined(separator: "\n")) }
+          VStack(alignment: .leading, spacing: 1) { Text(i.name).fontWeight(.medium); Text(i.pieces.isEmpty ? i.command.first ?? "" : i.removesApp ? "App and \(plural(i.paths.count - 1, "related file"))" : plural(i.paths.count, "file")).font(.system(size: 11)).foregroundStyle(theme.dim).lineLimit(1).truncationMode(.middle).help(i.command.joined(separator: "\n")) }
           Spacer()
           if i.caution { Text(i.tag).font(.system(size: 12)).foregroundStyle(theme.warn) }
           Text(i.tag == "Size unknown" ? "?" : size(i.bytes)).fontWeight(.semibold).monospacedDigit()
         }
       }
-      HStack { Spacer(); Button("Keep everything") { close() }.buttonStyle(Pill()); Button(model.dry ? "Run preview" : trash.isEmpty ? "Delete" : gone == 0 ? "Move to Trash" : "Clean") { model.clean(items) }.buttonStyle(Pill(main: true)) }
+      HStack { Spacer(); Button("Keep everything") { close() }.buttonStyle(Pill())
+        if model.dry { Button("Run preview") { model.clean(items) }.buttonStyle(Pill()) }
+        Button(uninstall ? "Uninstall" : trash.isEmpty ? "Delete" : gone == 0 ? "Move to Trash" : "Clean") { model.clean(items, real: true) }.buttonStyle(Pill(main: true)) }
     case .cleaning: if let job = model.job { Progress(job: job) }
     case .receipt(let r):
       let skipped = r.lines.filter { !$0.outcome.good }
@@ -280,6 +290,21 @@ struct SheetView: View {
   }
 }
 
+/// One bubble for each app. It pops when the app is gone.
+struct AppBubbles: View {
+  let job: Model.Job
+  @State private var soap = Soap()
+  @State private var icons: [String: NSImage] = [:]
+  var body: some View {
+    let apps = job.items.filter(\.removesApp), shown = Array(apps.prefix(9)), n = Double(shown.count)
+    let gone = Set(job.lines.filter(\.outcome.good).map(\.id)), r = min(46.0, 236 / max(1, n))
+    BubbleStage(soap: soap, specs: shown.enumerated().filter { !gone.contains($0.element.id) || job.dry }.map { i, a in
+      Soap.Spec(id: a.id, x: 246 + (Double(i) - (n - 1) / 2) * r * 2.12, y: 62 + (i % 2 == 0 || n < 3 ? 0 : 6), r: r)
+    }, key: "apps", images: icons).frame(width: 492, height: 124)
+      .onAppear { for a in shown { if let p = a.paths.first { icons[a.id] = NSWorkspace.shared.icon(forFile: p) } } }
+  }
+}
+
 /// What is being cleaned right now, what is done, and what is next.
 struct Progress: View {
   @Environment(Model.self) private var model
@@ -289,17 +314,17 @@ struct Progress: View {
     let now = job.lines.count, freed = job.finished + job.live
     VStack(alignment: .leading, spacing: 14) {
       HStack(alignment: .firstTextBaseline) {
-        Text(model.dry ? "Checking" : "Cleaning").font(.system(size: 20, weight: .semibold))
+        Text(job.dry ? "Checking" : job.items.contains(where: \.removesApp) ? "Uninstalling" : "Cleaning").font(.system(size: 20, weight: .semibold))
         Spacer()
         TimelineView(.periodic(from: job.start, by: 1)) { t in Text(clock(t.date.timeIntervalSince(job.start))).foregroundStyle(theme.dim).monospacedDigit() }
       }
       HStack(alignment: .firstTextBaseline, spacing: 6) {
         Text(size(freed)).font(.system(size: 34, weight: .bold)).tracking(-1).contentTransition(.numericText())
-        Text("of \(size(job.total)) \(model.dry ? "checked" : job.items.allSatisfy { $0.method == .trash } ? "moved" : "cleaned")").foregroundStyle(theme.dim)
+        Text("of \(size(job.total)) \(job.dry ? "checked" : job.items.allSatisfy { $0.method == .trash } ? "moved" : "cleaned")").foregroundStyle(theme.dim)
         Spacer()
         Text("\(Int(job.share * 100))%").font(.system(size: 17, weight: .semibold)).contentTransition(.numericText())
       }.monospacedDigit().animation(.smoothly, value: freed)
-      Tank(left: 1 - job.share).frame(height: 76).background(theme.well).clipShape(.rect(cornerRadius: 16, style: .continuous))
+      if job.items.contains(where: \.removesApp) { AppBubbles(job: job) } else { Tank(left: 1 - job.share).frame(height: 76).background(theme.well).clipShape(.rect(cornerRadius: 16, style: .continuous)) }
       ScrollViewReader { reader in
         ScrollView {
           VStack(spacing: 0) { ForEach(Array(job.items.enumerated()), id: \.element.id) { i, item in row(i, item, now).id(i); if i < job.items.count - 1 { theme.line.frame(height: 1) } } }.padding(.horizontal, 14)
@@ -328,7 +353,7 @@ struct Progress: View {
         if i <= now { Text(line?.outcome.text ?? job.step).font(.system(size: 11)).foregroundStyle(line?.outcome.good == false ? theme.warn : theme.dim).lineLimit(1).truncationMode(.middle) }
       }
       Spacer(minLength: 8)
-      if i == now && !model.dry {
+      if i == now && !job.dry {
         TimelineView(.periodic(from: job.itemStart, by: 1)) { t in Text("\(max(0, Int(t.date.timeIntervalSince(job.itemStart)))) s").font(.system(size: 11)).foregroundStyle(theme.dim).monospacedDigit() }
       }
       Text(size(line.map { $0.outcome.good ? $0.bytes : 0 } ?? item.bytes)).fontWeight(.semibold).monospacedDigit()
@@ -358,7 +383,7 @@ struct Search: View {
             Button { pick(h) } label: {
               HStack(spacing: 11) { Image(systemName: h.symbol).frame(width: 20); Text(h.name).lineLimit(1).truncationMode(.middle); Spacer(); Text(h.note).font(.system(size: 12)).foregroundStyle(theme.dim) }
                 .padding(.horizontal, 12).frame(height: 36).background(i == index ? theme.up : .clear, in: .rect(cornerRadius: 10, style: .continuous)).contentShape(.rect)
-            }.buttonStyle(.plain).onHover { if $0 { index = i } }
+            }.buttonStyle(Plain()).onHover { if $0 { index = i } }
           }
           if hits.isEmpty { Text("Nothing found").foregroundStyle(theme.dim).padding(20) }
         }.padding(8)
@@ -372,7 +397,7 @@ struct Search: View {
       for i in model.findings?.items ?? [] where i.section != .map {
         let page: Page = switch i.section { case .caches: .caches; case .projects: .projects; case .files: .files; case .apps: .apps; default: .startup }
         all.append(Hit(id: i.id, name: i.name, note: size(i.bytes), symbol: page.symbol) {
-          if i.section == .caches { model.cacheGroup = i.group }; if i.section == .files { model.fileTab = i.group }; if page == .startup { model.startupTab = "left" }
+          if i.section == .caches { model.cacheGroup = i.group }; if i.section == .files { model.fileTab = i.group }; if i.section == .apps { model.appTab = i.group }; if page == .startup { model.startupTab = "left" }
           model.go(page); model.info = .item(i.id)
         })
       }

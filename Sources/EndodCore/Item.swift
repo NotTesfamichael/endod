@@ -55,6 +55,13 @@ public struct Item: Identifiable, Sendable {
   public var manager: PackageManager?
   public var project: String?
   public var needsPassword = false
+  /// For exact copies: the file that stays. Nothing goes when this one is missing.
+  public var keeps: String?
+  public var keepsLength: Int64 = 0
+  /// Every file of an app, including the ones that aren't selected. Empty for other items.
+  public var pieces: [Piece] = []
+  /// Things to know before or after removing it.
+  public var notes: [String] = []
 
   public init(
     id: String, section: Section, group: String = "", name: String, detail: String = "", bytes: Int64,

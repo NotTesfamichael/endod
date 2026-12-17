@@ -117,6 +117,14 @@ final class Fake {
     #expect(other.exists("precious"))
     #expect(f.history.entries().count == 1)
   }
+  @Test func keepsTheLastCopy() {
+    let f = Fake()
+    let a = f.file("a", 900), b = f.file("b", 900)
+    var item = Item(id: "x", section: .files, name: "b", bytes: 900, method: .trash, paths: [b], roots: [f.base])
+    item.keeps = a; item.keepsLength = 900
+    unlink(a)
+    #expect(!f.cleaner(dry: false).run([item]).lines[0].outcome.good && f.exists("b"))
+  }
   @Test func reportsWhatItIsDoing() {
     final class Seen: @unchecked Sendable { var steps: [String] = []; var bytes: Int64 = 0 }
     let f = Fake(), seen = Seen()
@@ -241,5 +249,86 @@ final class Fake {
   @Test func sizesAndQuotes() {
     #expect(size(0) == "0" && size(1_500_000_000) == "1.5 GB" && size(45_000_000) == "45 MB")
     #expect(Shell.quote("a'b; rm") == "'a'\\''b; rm'")
+  }
+}
+
+@Suite struct LiveTests {
+  private func scan(_ f: Fake) -> Findings { Findings(scan: DiskScanner().scan(f.base), items: [], groups: [], fullAccess: true, pending: []) }
+  private func same(_ f: Fake, _ found: Findings) -> Bool {
+    let fresh = DiskScanner().scan(f.base).root, now = found.scan.root
+    func shape(_ d: Dir, _ path: String) -> [String: Int64] { d.children.reduce(into: [path: d.bytes]) { $0.merge(shape($1, path + "/" + $1.name)) { a, _ in a } } }
+    return shape(fresh, "") == shape(now, "") && fresh.files == now.files
+  }
+  @Test func followsChangesMadeOutside() {
+    let f = Fake()
+    for i in 0..<40 { f.file("app/node_modules/p\(i)/x", 50_000) }
+    f.file("app/package.json"); f.file("app/package-lock.json"); f.file("other/y", 9000)
+    let e = Engine(base: f.base)
+    var found = scan(f)
+    found.items = Projects.items(found.scan, base: f.base)
+    #expect(found.items.count == 1)
+    // The deleted folders themselves are reported too, as macOS does.
+    try! FileManager.default.removeItem(atPath: f.base + "/app/node_modules")
+    var patch = e.patch(found, [f.base + "/app": false, f.base + "/app/node_modules": false, f.base + "/app/node_modules/p3": false])
+    #expect(patch.projects)
+    Engine.apply(patch)
+    #expect(same(f, found) && e.update(found, patch).items.isEmpty)
+    // New folders, grown files and a full re-read.
+    f.file("app/node_modules/new/deep/z", 3_000_000); f.file("other/y", 90_000); f.file("other/more/q", 70_000)
+    patch = e.patch(found, [f.base + "/app": false, f.base + "/other": true, f.base + "/other/more": false])
+    Engine.apply(patch)
+    #expect(same(f, found) && e.update(found, patch).items.count == 1)
+  }
+}
+
+@Suite struct UninstallTests {
+  private let me = Apps.Identity(id: "com.maker.tool", names: ["toolbox"])
+  @Test func knowsWhatBelongs() {
+    let beta = Apps.Identity(id: "com.maker.tool.beta", names: ["toolboxbeta"])
+    func m(_ s: String, names: Bool = false) -> Bool? { Apps.match(s, me, [beta], names: names) }
+    #expect(m("com.maker.tool") == true && m("com.maker.tool.plist") == true && m("com.maker.tool.savedState") == true)
+    #expect(m("com.maker.tool.helper") == true && m("com.maker.tool.beta.plist") == nil && m("com.maker.toolkit") == nil)
+    #expect(m("ABCDE12345.com.maker.tool") == true && m("group.com.maker.tool.shared") == false && m("group.com.maker") == nil)
+    #expect(m("Toolbox", names: true) == true && m("Toolbox") == nil && m("Tool", names: true) == nil)
+    #expect(Apps.match("Toolbox", me, [Apps.Identity(id: "org.x.y", names: ["toolbox"])], names: true) == nil)
+  }
+  @Test func findsFilesAndOnlyOffersTheUnsureOnes() {
+    let f = Fake()
+    f.file("Library/Application Support/Toolbox/a", 5000); f.file("Library/Application Support/Maker/Toolbox/b", 5000); f.file("Library/Application Support/Maker/Else/b", 5000)
+    f.file("Library/Preferences/com.maker.tool.plist"); f.file("Library/ToolboxData/work.sql", 5000); f.file(".toolbox/c", 5000); f.file("Library/Keychains/toolbox")
+    let found = Apps.find(me, [], Apps.Library(f.base, system: f.base + "/none"), DiskScanner().scan(f.base), f.base)
+    let sure = Set(found.filter(\.sure).map { $0.path.dropFirst(f.base.count + 1) }), maybe = Set(found.filter { !$0.sure }.map { $0.path.dropFirst(f.base.count + 1) })
+    #expect(sure == ["Library/Application Support/Toolbox", "Library/Application Support/Maker/Toolbox", "Library/Preferences/com.maker.tool.plist"])
+    #expect(maybe == ["Library/ToolboxData", ".toolbox"])
+  }
+  @Test func asksFirstThenRemovesEverythingAndCanUndo() throws {
+    let f = Fake(), name = "EndodTest\(Int.random(in: 1000...9999))"
+    f.file("\(name).app/Contents/x", 5000); f.file("data/\(name)/y", 5000); f.file("data/maybe/z", 5000)
+    let app = f.base + "/\(name).app", data = f.base + "/data/\(name)", maybe = f.base + "/data/maybe"
+    var item = Item(id: "app:" + app, section: .apps, name: name, bytes: 0, method: .trash, paths: [], roots: [app, f.base + "/data"])
+    item.pieces = [Piece(path: app, kind: .app, bytes: 5000, sure: true), Piece(path: data, kind: .data, bytes: 5000, sure: true), Piece(path: maybe, kind: .data, bytes: 5000, sure: false)]
+    item = item.choosing([app, data])
+    var asked = 0
+    var c = f.cleaner(dry: false)
+    c.approve = { _ in asked += 1; return false }
+    #expect(!c.run([item]).lines[0].outcome.good && asked == 1 && f.exists("\(name).app/Contents/x") && f.exists("data/\(name)/y"))
+    c.approve = { _ in true }
+    let r = c.run([item])
+    #expect(r.lines[0].outcome.good && r.trashed == 10000)
+    #expect(!f.exists("\(name).app") && !f.exists("data/\(name)") && f.exists("data/maybe/z"))
+    try f.history.putBack(f.history.entries()[0])
+    #expect(f.exists("\(name).app/Contents/x") && f.exists("data/\(name)/y"))
+  }
+  @Test func choosingNeverAddsPaths() {
+    var item = Item(id: "app:x", section: .apps, name: "x", bytes: 0, method: .trash, paths: [], roots: ["/Applications/X.app"])
+    item.pieces = [Piece(path: "/Applications/X.app", kind: .app, bytes: 5, sure: true), Piece(path: "/tmp/x", kind: .data, bytes: 3, sure: false)]
+    #expect(item.choosing(["/Applications/X.app", "/etc/hosts"]).paths == ["/Applications/X.app"])
+    #expect(item.choosing(["/tmp/x"]).bytes == 3 && !item.choosing(["/tmp/x"]).removesApp)
+  }
+  @Test func orphansNeedANameNoAppHas() {
+    let f = Fake()
+    f.file("Library/Application Support/com.gone.app/a", 900_000); f.file("Library/Caches/com.maker.other/a", 900_000); f.file("Library/Caches/com.apple.thing/a", 900_000)
+    let list = Apps.orphans([me], Apps.Library(f.base, system: f.base + "/none"), DiskScanner().scan(f.base), f.base, knows: { _ in false })
+    #expect(list.map(\.id) == ["left:com.gone.app"] && !list[0].recommended)
   }
 }

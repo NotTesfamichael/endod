@@ -17,6 +17,38 @@ import SwiftUI
     func wait(_ s: Double) async { try? await Task.sleep(for: .seconds(s)) }
     Task {
       model.dry = true
+      if ProcessInfo.processInfo.environment["ENDOD_SHORT"] != nil {
+        await wait(1); model.scan()
+        while model.phase != .done || model.findings?.pending.isEmpty == false { await wait(0.2) }
+        model.selected = []; model.go(.overview); await wait(1.5); snap("a0-clean")
+        model.go(.map); await wait(2.2); snap("b0-map")
+        let c = NSCursor.currentSystem; print("pointer:", c?.image.size ?? .zero, "hot spot", c?.hotSpot ?? .zero, "over bubble:", model.soap.hover ?? "none")
+        let first = model.map().0[2]
+        for (i, t) in [0.08, 0.1, 0.1, 0.12, 0.12, 0.15].enumerated() { if i == 0 { model.soap.pop(first.path) }; await wait(t); snap("b\(i + 1)-pop") }
+        model.mapPath = home + "/Downloads"; await wait(0.25); snap("c0-enter"); await wait(1.6)
+        if let x = model.map().1.first(where: \.selectable) { model.toggle(x) }; await wait(1.2); snap("c1-gold"); model.selected = []
+        model.go(.projects); await wait(0.8); model.selected = Set(model.projects.map(\.id)); model.summarize(); await wait(1.2); snap("d0-selection"); model.selected = []; model.summarize()
+        model.go(.apps); await wait(1.2); snap("e0-apps")
+        if let x = model.items(.apps).first(where: { $0.name == "DBeaver" }) ?? model.items(.apps).first { model.show(.item(x.id)); await wait(1); snap("e1-app"); print("pointer on apps:", NSCursor.currentSystem?.image.size ?? .zero); model.review([model.chosen(x)]); await wait(0.8); snap("e2-ask"); model.sheet = nil }
+        let many = model.items(.apps).filter { $0.group == "installed" && $0.selectable }.prefix(5)
+        var job = Model.Job(items: Array(many)); job.dry = false; job.step = "Moving to the Trash"; model.job = job; model.sheet = .cleaning; await wait(1.8)
+        model.job?.lines.append(.init(id: many.first!.id, name: many.first!.name, bytes: many.first!.bytes, outcome: .done("Uninstalled, 6 items in the Trash"), trashed: true)); await wait(0.4); snap("e3-uninstalling"); model.sheet = nil
+        model.appTab = "left"; model.info = nil; await wait(1); snap("e4-left")
+        UserDefaults.standard.set("dark", forKey: "look"); model.go(.map); await wait(2); snap("f0-dark"); UserDefaults.standard.set("light", forKey: "look")
+        // A change made outside, in a folder of its own.
+        let test = home + "/EndodLiveTest"
+        try? FileManager.default.createDirectory(atPath: test + "/app/node_modules/x", withIntermediateDirectories: true)
+        for n in ["package.json", "package-lock.json"] { try? Data("{}".utf8).write(to: URL(fileURLWithPath: test + "/app/" + n)) }
+        try? Data(count: 4_000_000).write(to: URL(fileURLWithPath: test + "/app/node_modules/x/big"))
+        @MainActor func seen() -> Bool { model.items(.projects).contains { $0.paths[0].hasPrefix(test) } }
+        var t = Date(); while !seen(), Date().timeIntervalSince(t) < 15 { await wait(0.1) }
+        print("new project seen:", seen(), String(format: "%.1f s", Date().timeIntervalSince(t)))
+        try? FileManager.default.removeItem(atPath: test + "/app/node_modules")
+        t = Date(); while seen(), Date().timeIntervalSince(t) < 15 { await wait(0.1) }
+        print("deleted project gone:", !seen(), String(format: "%.1f s", Date().timeIntervalSince(t)))
+        try? FileManager.default.removeItem(atPath: test)
+        print("done"); NSApp.terminate(nil); return
+      }
       await wait(2.5); snap("01-idle")
       model.scan(); await wait(3); snap("02-scan")
       while model.phase != .done { await wait(0.2) }

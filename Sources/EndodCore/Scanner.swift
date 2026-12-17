@@ -3,8 +3,8 @@ import Foundation
 
 /// One folder in the scan. Files are added up into their folder; only large files keep their own entry.
 public final class Dir {
-  public let name: String
-  public unowned(unsafe) let parent: Dir?
+  public internal(set) var name: String
+  public internal(set) unowned(unsafe) var parent: Dir?
   public internal(set) var children: [Dir] = []
   /// Size on disk of everything inside, after the scan has finished.
   public internal(set) var bytes: Int64 = 0
@@ -144,6 +144,15 @@ public final class DiskScanner {
     return ScanResult(
       root: root, bigFiles: big.sorted { $0.bytes > $1.bytes }, items: itemCount, seconds: seconds,
       denied: deniedCount, complete: !stopped)
+  }
+
+  /// Reads one folder without going into the folders inside it.
+  static func one(_ path: String) -> Dir? {
+    let dir = Dir(name: path, parent: nil), buffer = UnsafeMutableRawPointer.allocate(byteCount: bufferSize, alignment: 16)
+    defer { buffer.deallocate() }
+    var local: [Dir] = [], found: [BigFile] = [], items = 0, denied = 0, bytes: Int64 = 0
+    DiskScanner().read(dir, buffer, &local, &found, &items, &bytes, &denied)
+    return dir.denied ? nil : dir
   }
 
   /// Makes this process fail instead of downloading a file that only exists in the cloud.

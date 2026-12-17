@@ -58,9 +58,9 @@ struct Overview: View {
   @ViewBuilder private var tiles: some View {
     let caches = model.items(.caches).filter(\.selectable), projects = model.items(.projects).filter(\.selectable)
     let unused = model.items(.apps).filter { $0.selectable && $0.months >= 9 }, old = projects.filter { $0.months >= 6 }
-    let done = model.phase == .done
+    let done = model.phase == .done, ready = model.bytes(caches.filter { model.selected.contains($0.id) })
     if done {
-      tile(.caches, size(model.bytes(caches)), "In \(plural(caches.count, "place")). \(size(model.bytes(model.picked))) is selected.")
+      tile(.caches, size(model.bytes(caches)), "In \(plural(caches.count, "place")). \(ready == 0 ? "Nothing" : size(ready)) is selected.")
       tile(.projects, size(model.bytes(projects)), "\(old.count) of \(projects.count) projects are 6+ months old.") { model.minimumAge = old.isEmpty ? 0 : 6 }
       if model.findings?.pending.contains(.apps) == true { tile(.apps, "…", "Measuring your apps.") }
       else { tile(.apps, "\(unused.count) unused", unused.isEmpty ? "You use everything here." : "Not opened for 9+ months. \(size(model.bytes(unused))).") }
@@ -113,7 +113,7 @@ struct Tile: View {
       .shadow(color: oklch(0.45, 0.18, page.hue, over ? 0.5 : 0.35), radius: over ? 18 : 12, y: over ? 14 : 8)
       .offset(y: over ? -5 : 0)
     }
-    .buttonStyle(.plain).onHover { over = $0 }.animation(.bouncy, value: over)
+    .buttonStyle(Plain()).onHover { over = $0 }.animation(.bouncy, value: over)
   }
 }
 
@@ -139,7 +139,7 @@ struct Hero: View {
             Button { model.review(picked) } label: { Label("Clean \(size(ready))", systemImage: "bubbles.and.sparkles") }.buttonStyle(Dark())
             Button("Choose what goes") { model.go(.caches) }.buttonStyle(Pill(big: true))
           } else {
-            Button("See optional clean-ups") { model.go(.caches) }.buttonStyle(Pill(big: true))
+            Button("See optional clean-ups") { model.go(.caches) }.buttonStyle(Dark())
             Button("Scan again") { model.scan() }.buttonStyle(Pill(big: true))
           }
         }
@@ -208,7 +208,7 @@ struct Dark: ButtonStyle {
     configuration.label.font(.system(size: 15, weight: .semibold)).padding(.horizontal, 24).frame(height: 48)
       .foregroundStyle(.white).background(Color(.sRGB, red: 0.09, green: 0.075, blue: 0.03), in: .capsule)
       .shadow(color: .black.opacity(0.3), radius: 10, y: 6)
-      .scaleEffect(configuration.isPressed ? 0.95 : 1).animation(.bouncy, value: configuration.isPressed).contentShape(.capsule)
+      .scaleEffect(configuration.isPressed ? 0.95 : 1).animation(.bouncy, value: configuration.isPressed).contentShape(.capsule).pointer(.hand)
   }
 }
 
@@ -332,14 +332,14 @@ struct ProjectsPage: View {
     Band(page: .projects, title: "node_modules", text: "Every project on its own line. These folders come back with one install, so old projects don't need to keep them.", space: space)
     if model.phase != .done { NeedsScan() } else {
       HStack {
-        Tabs(options: [(0, "All"), (3, "3+ months"), (6, "6+ months"), (12, "1+ year")].map { n, t in ("\(n)", t, "\(all.filter { $0.locked == nil && $0.months >= n }.count)") }, current: "\(model.minimumAge)") { model.minimumAge = Int($0)! }
+        Tabs(options: [(0, "All"), (3, "3+ months"), (6, "6+ months"), (12, "1+ year")].map { n, t in ("\(n)", t, "\(all.filter { $0.locked == nil && $0.months >= n }.count)") }, current: "\(model.minimumAge)") { model.minimumAge = Int($0)!; model.info = nil; model.summarize() }
         Spacer()
         TextField("Filter by name or folder", text: $model.word).textFieldStyle(.plain).padding(.horizontal, 13).frame(width: 190, height: 34).background(theme.card, in: .capsule)
       }
       HStack(spacing: 12) {
         Text("Sort by").foregroundStyle(theme.dim)
         ForEach([("size", "Size"), ("age", "Oldest"), ("name", "Name")], id: \.0) { id, name in
-          Button(name) { withAnimation(.smoothly) { model.sort = id } }.buttonStyle(.plain).fontWeight(model.sort == id ? .semibold : .regular).foregroundStyle(model.sort == id ? theme.ink : theme.dim)
+          Button(name) { withAnimation(.smoothly) { model.sort = id } }.buttonStyle(Plain()).fontWeight(model.sort == id ? .semibold : .regular).foregroundStyle(model.sort == id ? theme.ink : theme.dim)
         }
       }.font(.system(size: 12)).padding(.leading, 4)
       if list.isEmpty { Empty(title: "No projects match", text: model.word.isEmpty ? "No project is that old." : "Nothing here contains \"\(model.word)\".") { Button("Show all projects") { model.word = ""; model.minimumAge = 0 }.buttonStyle(Pill()) } }
@@ -368,13 +368,31 @@ struct FilesPage: View {
 
 struct AppsPage: View {
   @Environment(Model.self) private var model
+  @Environment(\.theme) private var theme
   let space: Namespace.ID
   var body: some View {
-    let list = model.items(.apps)
-    Band(page: .apps, title: "Apps", text: "Removing an app also removes the folders and background items it leaves behind. Open an app to see each one.", space: space)
+    @Bindable var model = model
+    let all = model.items(.apps), group = all.filter { $0.group == model.appTab }
+    let list = group.filter { model.appWord.isEmpty || ($0.name + $0.detail).localizedCaseInsensitiveContains(model.appWord) }
+      .sorted { model.appSort == "name" ? $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending : model.appSort == "age" ? $0.months > $1.months : $0.bytes > $1.bytes }
+    Band(page: .apps, title: "Uninstall apps", text: "Endod removes an app together with its settings, data and background items. Open an app to choose each file, or to reset it without removing it.", space: space)
     if model.phase != .done { NeedsScan() }
     else if model.pending(.apps) { Empty(title: "Measuring your apps", text: "This takes a few more seconds.", busy: true) {} }
-    else { Rows(data: list) { SelectAll(items: list, note: "Last used") } row: { ItemRow(item: $0) } }
+    else {
+      HStack {
+        Tabs(options: [("installed", "Installed"), ("left", "Left behind")].map { id, t in (id, t, "\(all.filter { $0.group == id }.count)") }, current: model.appTab) { model.appTab = $0; model.info = nil }
+        Spacer()
+        TextField("Filter by name", text: $model.appWord).textFieldStyle(.plain).padding(.horizontal, 13).frame(width: 170, height: 34).background(theme.card, in: .capsule)
+      }
+      HStack(spacing: 12) {
+        Text("Sort by").foregroundStyle(theme.dim)
+        ForEach(model.appTab == "installed" ? [("size", "Size"), ("age", "Last used"), ("name", "Name")] : [("size", "Size"), ("name", "Name")], id: \.0) { id, name in
+          Button(name) { withAnimation(.smoothly) { model.appSort = id } }.buttonStyle(Plain()).fontWeight(model.appSort == id ? .semibold : .regular).foregroundStyle(model.appSort == id ? theme.ink : theme.dim)
+        }
+      }.font(.system(size: 12)).padding(.leading, 4)
+      if list.isEmpty { Empty(title: model.appWord.isEmpty ? "Nothing left behind" : "No apps match", text: model.appWord.isEmpty ? "Every app folder belongs to an app that is still here." : "Nothing here contains \"\(model.appWord)\".") {} }
+      else { Rows(data: list) { if model.appTab == "left" { SelectAll(items: list) } } row: { ItemRow(item: $0) } }
+    }
   }
 }
 
@@ -472,7 +490,7 @@ struct CheckRow: View {
       Image(systemName: "chevron.right").font(.system(size: 10, weight: .semibold)).foregroundStyle(theme.dim)
     }
     .padding(.horizontal, 14).frame(height: 48).background(model.info == .check(check.id) ? theme.accent.opacity(0.13) : over ? theme.well.opacity(0.7) : .clear)
-    .contentShape(.rect).onTapGesture { model.show(.check(check.id)) }.onHover { over = $0 }
+    .contentShape(.rect).pointer(.hand).onTapGesture { model.show(.check(check.id)) }.onHover { over = $0 }
   }
 }
 
@@ -533,7 +551,7 @@ struct HistoryPage: View {
           Text(e.undone ? "Put back" : e.date.formatted(.relative(presentation: .named))).font(.system(size: 12)).foregroundStyle(theme.dim)
           if e.canUndo { Button(e.moved.isEmpty ? "Undo" : "Put back") { model.undo(e) }.buttonStyle(Pill()) }
           Image(systemName: "chevron.right").font(.system(size: 10, weight: .semibold)).foregroundStyle(theme.dim)
-        }.padding(.horizontal, 14).frame(height: 50).background(model.info == .entry(e.id) ? theme.accent.opacity(0.13) : .clear).contentShape(.rect).onTapGesture { model.show(.entry(e.id)) }
+        }.padding(.horizontal, 14).frame(height: 50).background(model.info == .entry(e.id) ? theme.accent.opacity(0.13) : .clear).contentShape(.rect).pointer(.hand).onTapGesture { model.show(.entry(e.id)) }
       }
     }
   }
@@ -544,6 +562,8 @@ struct HistoryPage: View {
 struct MapPage: View {
   @Environment(Model.self) private var model
   @Environment(\.theme) private var theme
+  @Environment(\.moving) private var moving
+  @State private var origin: CGPoint?
   struct Entry: Identifiable { let id: String; let name: String; let bytes: Int64; let dir: Dir?; let item: Item? }
 
   var body: some View {
@@ -555,20 +575,25 @@ struct MapPage: View {
         HStack(alignment: .top, spacing: 12) {
           ScrollView { Rows(data: entries) {} row: { row($0) }.padding(.bottom, 14) }.scrollClipDisabled().frame(width: 360)
           GeometryReader { g in
-            ZStack {
-              ForEach(pack(Array(entries.prefix(40)), g.size), id: \.entry.id) { p in
-                MapBubble(entry: p.entry, radius: p.r, on: p.entry.item.map { model.selected.contains($0.id) } ?? false).position(x: p.x, y: p.y)
-                  .onTapGesture { tap(p.entry) }.transition(.scale(scale: 0.3).combined(with: .opacity))
-              }
-            }.animation(.smoothly, value: g.size.width).animation(.smoothly, value: model.mapPath)
-          }.frame(maxWidth: .infinity, maxHeight: 460).card()
+            BubbleStage(soap: model.soap, specs: pack(Array(entries.prefix(40)), g.size).map { p in
+              Soap.Spec(id: p.entry.id, x: p.x, y: p.y, r: p.r, kind: p.entry.dir != nil ? .folder : p.entry.item?.selectable == true ? .file : .locked, gold: p.entry.item.map { model.selected.contains($0.id) ? 1 : 0 } ?? 0, title: p.entry.name, note: size(p.entry.bytes))
+            }, key: model.mapPath, origin: origin) { hit in if let e = entries.first(where: { $0.id == hit.id }) { tap(e) } }
+          }.frame(maxWidth: .infinity, maxHeight: 560)
         }
       }
     }.padding(EdgeInsets(top: 2, leading: 10, bottom: 14, trailing: 18))
   }
 
   private func tap(_ e: Entry) {
-    if let dir = e.dir { withAnimation(.smoothly) { model.mapPath = dir.path; model.info = nil } } else if let item = e.item { model.toggle(item) }
+    if let dir = e.dir {
+      // The bubble pops first, then its contents float out of the same spot.
+      origin = model.soap.place(e.id)
+      model.soap.pop(e.id)
+      Task {
+        if moving { try? await Task.sleep(for: .seconds(0.26)) }
+        withAnimation(.smoothly) { model.mapPath = dir.path; model.info = nil }
+      }
+    } else if let item = e.item { model.toggle(item) }
   }
   private func row(_ e: Entry) -> some View {
     Group {
@@ -583,17 +608,17 @@ struct MapPage: View {
             Text(size(e.bytes)).fontWeight(.semibold).monospacedDigit()
             Image(systemName: "chevron.right").font(.system(size: 10, weight: .semibold)).foregroundStyle(theme.dim)
           }.padding(.horizontal, 14).frame(height: 38).contentShape(.rect)
-        }.buttonStyle(.plain)
+        }.buttonStyle(Plain())
       }
     }
   }
   private func crumbs(_ total: Int64) -> some View {
     let parts = model.mapPath == home ? [] : model.mapPath.dropFirst(home.count + 1).split(separator: "/").map(String.init)
     return HStack(spacing: 7) {
-      Button("Home") { withAnimation(.smoothly) { model.mapPath = home } }.buttonStyle(.plain).fontWeight(parts.isEmpty ? .semibold : .regular)
+      Button("Home") { withAnimation(.smoothly) { model.mapPath = home } }.buttonStyle(Plain()).fontWeight(parts.isEmpty ? .semibold : .regular)
       ForEach(Array(parts.enumerated()), id: \.offset) { i, name in
         Text("/").foregroundStyle(theme.dim)
-        Button(name) { withAnimation(.smoothly) { model.mapPath = home + "/" + parts.prefix(i + 1).joined(separator: "/") } }.buttonStyle(.plain).fontWeight(i == parts.count - 1 ? .semibold : .regular).lineLimit(1)
+        Button(name) { withAnimation(.smoothly) { model.mapPath = home + "/" + parts.prefix(i + 1).joined(separator: "/") } }.buttonStyle(Plain()).fontWeight(i == parts.count - 1 ? .semibold : .regular).lineLimit(1)
       }
       Spacer()
       if !parts.isEmpty, case let item = Engine.mapItem(model.mapPath, total), item.locked == nil, total > 0 {
@@ -625,29 +650,5 @@ struct MapPage: View {
     let l = out.map { $0.x - $0.r }.min()!, rr = out.map { $0.x + $0.r }.max()!, t = out.map { $0.y - $0.r }.min()!, b = out.map { $0.y + $0.r }.max()!
     let s = min((w - 28) / (rr - l), (h - 28) / (b - t), min(w, h) * 0.32 / out[0].r)
     return out.map { Placed(entry: $0.entry, x: w / 2 + ($0.x - (l + rr) / 2) * s, y: h / 2 + ($0.y - (t + b) / 2) * s, r: max(2, ($0.r - gap) * s)) }
-  }
-}
-
-struct MapBubble: View {
-  @Environment(\.theme) private var theme
-  let entry: MapPage.Entry
-  let radius: Double
-  let on: Bool
-  @State private var over = false
-  var body: some View {
-    let locked = entry.item?.selectable == false
-    Circle().fill(entry.dir != nil ? AnyShapeStyle(RadialGradient(colors: [oklch(0.78, 0.13, theme.hue), oklch(0.55, 0.2, theme.hue), oklch(0.42, 0.17, theme.hue)], center: UnitPoint(x: 0.34, y: 0.24), startRadius: 0, endRadius: radius * 1.7)) : AnyShapeStyle(locked ? theme.well : theme.up))
-      .overlay(alignment: .bottom) { if entry.item != nil && !locked { Circle().fill(Theme.fill).mask(alignment: .bottom) { Rectangle().frame(height: on ? radius * 2 : 0) } } }
-      .overlay { Circle().strokeBorder(theme.ink.opacity(entry.dir == nil ? 0.12 : 0)) }
-      .overlay {
-        if radius > 30 {
-          VStack(spacing: 1) { Text(entry.name).fontWeight(.semibold).lineLimit(1).truncationMode(.middle); Text(size(entry.bytes)).font(.system(size: 11)).opacity(0.85) }
-            .font(.system(size: 12)).padding(.horizontal, 6).foregroundStyle(entry.dir != nil ? .white : on ? .black : theme.ink)
-        }
-      }
-      .frame(width: radius * 2, height: radius * 2).contentShape(.circle).scaleEffect(over ? 1.05 : 1)
-      .shadow(color: .black.opacity(0.15), radius: 6, y: 5).onHover { over = $0 }
-      .animation(.bouncy, value: over).animation(.spring(response: 0.6, dampingFraction: 0.8), value: on)
-      .help("\(entry.name), \(size(entry.bytes))").accessibilityLabel("\(entry.name), \(size(entry.bytes))")
   }
 }

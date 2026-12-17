@@ -60,6 +60,8 @@ enum Files {
           item.paths = extra.map(\.path)
           item.detail = plural(extra.count, "extra copy", "extra copies")
           item.tag = "Same content"
+          item.keeps = keep.path
+          item.keepsLength = keep.length
           item.parts = [Part("Stays: " + keep.path.tilde, keep.bytes)] + extra.map { Part("Goes: " + $0.path.tilde, $0.bytes) }
           item.effect = "The oldest copy stays. Endod compared every byte, not just the names. Copies made in Finder can share disk space, so you may get back less."
           items.append(item)

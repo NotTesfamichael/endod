@@ -108,11 +108,15 @@ struct Pill: ButtonStyle {
       .font(.system(size: big ? 15 : 13, weight: .semibold)).lineLimit(1)
       .padding(.horizontal, big ? 24 : 14).frame(height: big ? 48 : 32)
       .foregroundStyle(main ? theme.paper : theme.ink)
-      .background(main ? theme.ink : big ? theme.card : theme.up, in: .capsule)
+      .background {
+        // Big buttons can sit on gold or on a card of their own color, so they carry an outline.
+        if big && !main { Capsule().fill(theme.card).shadow(color: .black.opacity(0.18), radius: 8, y: 4).overlay { Capsule().strokeBorder(theme.ink.opacity(0.16)) } }
+        else { Capsule().fill(main ? theme.ink : theme.up) }
+      }
       .opacity(enabled ? 1 : 0.45)
       .scaleEffect(configuration.isPressed ? 0.95 : 1)
       .animation(.bouncy, value: configuration.isPressed)
-      .contentShape(.capsule)
+      .contentShape(.capsule).pointer(enabled ? .hand : .arrow)
   }
 }
 
@@ -123,7 +127,7 @@ struct Round: ButtonStyle {
     configuration.label.font(.system(size: 13, weight: .medium)).frame(width: 32, height: 32)
       .background(over ? theme.up : .clear, in: .rect(cornerRadius: 10, style: .continuous))
       .scaleEffect(configuration.isPressed ? 0.88 : 1).animation(.bouncy, value: configuration.isPressed)
-      .contentShape(.rect).onHover { over = $0 }
+      .contentShape(.rect).pointer(.hand).onHover { over = $0 }
   }
 }
 
@@ -154,7 +158,7 @@ struct Switch: ToggleStyle {
         }
         .animation(.bouncy, value: configuration.isOn)
     }
-    .buttonStyle(.plain).accessibilityAddTraits(.isToggle).accessibilityValue(configuration.isOn ? "On" : "Off")
+    .buttonStyle(Plain()).accessibilityAddTraits(.isToggle).accessibilityValue(configuration.isOn ? "On" : "Off")
   }
 }
 

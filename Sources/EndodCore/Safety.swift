@@ -21,10 +21,11 @@ public enum Safety {
       "", "/Desktop", "/Documents", "/Downloads", "/Movies", "/Music", "/Pictures", "/Public", "/Applications",
       "/.Trash", "/.config", "/.local", "/Library", "/Library/Caches", "/Library/Logs", "/Library/Preferences",
       "/Library/Application Support", "/Library/Containers", "/Library/Group Containers", "/Library/Developer",
-      "/Library/Developer/Xcode", "/Library/Developer/CoreSimulator", "/Library/LaunchAgents",
+      "/Library/Developer/Xcode", "/Library/Developer/CoreSimulator", "/Library/LaunchAgents", "/Library/HTTPStorages", "/Library/WebKit", "/Library/Saved Application State",
+      "/Library/Preferences/ByHost", "/Library/Application Scripts", "/.local/share",
     ].map { base + $0 }) + [
       "/", "/Applications", "/Applications/Utilities", "/Library", "/Library/LaunchAgents",
-      "/Library/LaunchDaemons", "/Library/Application Support", "/Users", "/System", "/usr", "/bin", "/sbin",
+      "/Library/LaunchDaemons", "/Library/Application Support", "/Library/Caches", "/Library/Logs", "/Library/Preferences", "/Library/PrivilegedHelperTools", "/Users", "/System", "/usr", "/bin", "/sbin",
       "/private", "/private/var", "/private/etc", "/etc", "/var", "/opt", "/opt/homebrew", "/usr/local", "/Volumes",
     ]
   }

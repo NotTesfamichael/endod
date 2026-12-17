@@ -43,6 +43,8 @@ public struct Cleaner {
   public var dry = true
   public var history: History = .shared
   public var base = home
+  /// Asks the person before an app is uninstalled. Replaced in tests.
+  public var approve: (String) -> Bool = Approval.ask
   public init(dry: Bool = true) { self.dry = dry }
 
   public func run(_ items: [Item], stop: () -> Bool = { false }, progress: (Item, Int) -> Void = { _, _ in }, live: @escaping @Sendable (Live) -> Void = { _ in }, done: (Receipt.Line) -> Void = { _ in }) -> Receipt {
@@ -50,6 +52,12 @@ public struct Cleaner {
     receipt.dry = dry
     if !dry, (try? history.ready()) == nil {
       receipt.lines = items.map { .init(id: $0.id, name: $0.name, bytes: 0, outcome: .failed("Endod can't write its history, so it removed nothing."), trashed: false) }
+      return receipt
+    }
+    // Uninstalling always asks first. Apps with system files ask through macOS's administrator prompt instead.
+    let apps = items.filter { $0.removesApp && !$0.needsPassword && $0.locked == nil }
+    if !dry, !apps.isEmpty, !approve(apps.count == 1 ? "uninstall \(apps[0].name)" : "uninstall \(plural(apps.count, "app"))") {
+      receipt.lines = items.map { .init(id: $0.id, name: $0.name, bytes: 0, outcome: .skipped("You didn't confirm, so nothing changed"), trashed: false) }
       return receipt
     }
     let before = Disk.free()
@@ -66,7 +74,18 @@ public struct Cleaner {
 
   private func one(_ item: Item, _ live: @escaping @Sendable (Live) -> Void) -> (Int64, Receipt.Outcome) {
     if let label = item.locked { return (0, .skipped(label)) }
-    if let app = Safety.running(item.apps) { return (0, .skipped("\(app) is open")) }
+    if let app = Safety.running(item.apps) {
+      // Uninstalling needs the app closed. Everything else leaves open apps alone.
+      guard !item.pieces.isEmpty else { return (0, .skipped("\(app) is open")) }
+      if !dry {
+        live(Live(step: "Asking \(app) to quit", bytes: 0))
+        guard Apps.quit(item.apps, item.pieces.first { $0.kind == .app }?.path) else { return (0, .skipped("\(app) didn't quit. Save your work in it and try again.")) }
+      }
+    }
+    if let keeps = item.keeps {
+      var info = stat()
+      guard lstat(keeps, &info) == 0, info.st_mode & S_IFMT == S_IFREG, Int64(info.st_size) == item.keepsLength else { return (0, .skipped("The copy that should stay is gone or changed")) }
+    }
     live(Live(step: "Checking that nothing is using it", bytes: 0))
     do {
       let contents = item.method != .trash
@@ -74,6 +93,7 @@ public struct Cleaner {
       if [.trash, .emptyTrash, .oldLogs].contains(item.method) == false, item.method != .snapshots, let app = Safety.openBy(item.paths) {
         return (0, .skipped("\(app) is using it"))
       }
+      if dry, item.removesApp { return (item.bytes, .done("Would be uninstalled, \(plural(item.paths.count, "item")) to the Trash")) }
       if dry { return (item.bytes, .done(item.method == .trash ? "Would go to the Trash" : "Would be deleted")) }
       return try act(item, live)
     } catch { return (0, .failed(error.localizedDescription)) }
@@ -122,9 +142,12 @@ public struct Cleaner {
     case .trash:
       live(Live(step: item.needsPassword ? "Waiting for your password, then moving to the Trash" : "Moving to the Trash", bytes: 0))
       entry.kind = .trashed
-      bytes = item.bytes
-      note = "Moved to the Trash"
-      entry.moved = try trash(item)
+      let (moved, problems) = try trash(item)
+      entry.moved = moved
+      let gone = Set(moved.map(\.from))
+      bytes = item.pieces.isEmpty ? item.bytes : item.pieces.filter { gone.contains($0.path) }.reduce(0) { $0 + $1.bytes }
+      note = item.removesApp ? "Uninstalled, \(plural(moved.count, "item")) in the Trash" : "Moved to the Trash"
+      if !problems.isEmpty { note += ". \(plural(problems.count, "file")) stayed: \(problems[0])" }
     }
     entry.bytes = bytes
     entry.detail = note
@@ -132,22 +155,16 @@ public struct Cleaner {
     return (bytes, .done(note))
   }
 
-  private func trash(_ item: Item) throws -> [Moved] {
-    var moved: [Moved] = []
+  private func trash(_ item: Item) throws -> ([Moved], [String]) {
+    var moved: [Moved] = [], problems: [String] = []
     var admin: [String] = []
     func stopJob(_ path: String) {
       if path.hasPrefix(home + "/Library/LaunchAgents/") { Shell.run("/bin/launchctl", ["bootout", "gui/\(getuid())", path], limit: 10) }
     }
     do {
-      for path in item.paths {
-        var info = stat()
-        guard lstat(path, &info) == 0 else { continue }
-        if item.needsPassword, info.st_uid != getuid() { admin.append(path); continue }
-        stopJob(path)
-        // Checked a second time, right before it moves.
-        try Safety.check(path, roots: item.roots, base: base)
-        moved.append(Moved(from: path, to: try Remover.trash(path), asAdmin: false))
-      }
+      // The password comes first, so cancelling it changes nothing.
+      if item.needsPassword { admin = item.paths.filter { Apps.owner($0) != getuid() } }
+      for path in admin { try Safety.check(path, roots: item.roots, base: base) }
       if !admin.isEmpty {
         let stamp = Int(Date().timeIntervalSince1970)
         var commands: [[String]] = [], targets: [Moved] = []
@@ -163,7 +180,28 @@ public struct Cleaner {
         let answer = Shell.admin(commands, reason: "Endod wants to move \(item.name) to the Trash.")
         let done = targets.filter { FileManager.default.fileExists(atPath: $0.to) && !FileManager.default.fileExists(atPath: $0.from) }
         moved += done
-        if done.count < targets.count { throw Problem(answer.ok ? "macOS didn't let Endod move \(item.name)." : answer.output) }
+        if done.count < targets.count {
+          let reason = answer.ok ? "macOS didn't let Endod move it." : answer.output
+          let app = item.pieces.first { $0.kind == .app }?.path
+          if item.pieces.isEmpty || done.isEmpty || targets.contains(where: { $0.from == app && !done.map(\.from).contains($0.from) }) { throw Problem(reason) }
+          problems += targets.filter { !done.map(\.from).contains($0.from) }.map { "\($0.from.tilde): \(reason)" }
+        }
+      }
+      for path in item.paths {
+        var info = stat()
+        guard lstat(path, &info) == 0, !(item.needsPassword && info.st_uid != getuid()) else { continue }
+        stopJob(path)
+        do {
+          // Checked a second time, right before it moves.
+          try Safety.check(path, roots: item.roots, base: base)
+          moved.append(Moved(from: path, to: try Remover.trash(path), asAdmin: false))
+        } catch {
+          // Without the app itself, its files must stay. One stubborn file doesn't stop the rest.
+          guard !item.pieces.isEmpty, item.pieces.first(where: { $0.kind == .app })?.path != path else {
+            throw item.removesApp ? Problem("macOS didn't let Endod remove the app. Turn Endod on in System Settings, Privacy & Security, App Management, then try again. (\(error.localizedDescription))") : error
+          }
+          problems.append("\(path.tilde): \(error.localizedDescription)")
+        }
       }
     } catch {
       // Keep a record of what did move, so it can be put back.
@@ -173,8 +211,8 @@ public struct Cleaner {
       }
       throw error
     }
-    guard !moved.isEmpty else { throw Problem("It's already gone.") }
-    return moved
+    guard !moved.isEmpty else { throw Problem(problems.first ?? "It's already gone.") }
+    return (moved, problems)
   }
 
   private func measure(_ paths: [String]) -> Int64 { paths.reduce(0) { $0 + Apps.fileSize($1) } }

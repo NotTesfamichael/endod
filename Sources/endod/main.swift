@@ -97,7 +97,11 @@ case "gc":
 
 case "modules": remove(.projects, "node_modules")
 case "big": remove(.files, "Large files, copies and old downloads")
-case "apps": remove(.apps, "Apps")
+case "apps":
+  if rest.first == "files", let word = rest.dropFirst().first {
+    for item in pick(find().items(.apps), [word]) { for p in item.pieces { print("  \(right(size(p.bytes), 8))  \(p.sure ? " " : "?") \(p.path.tilde)  \(dim(p.kind.rawValue))") }; item.notes.forEach { print(dim($0)) } }
+    print(dim("\nFiles with ? might belong to the app. They stay, unless you choose them in the Endod window."))
+  } else { remove(.apps, "Apps") }
 
 case "map":
   let f = find()
@@ -204,7 +208,7 @@ default:
       endod gc [--safe | names] caches
       endod modules [rm path]   node_modules by project
       endod big [rm path]       large files, exact copies, old downloads
-      endod apps [rm name]      apps and what they leave behind
+      endod apps [files | rm name]  uninstall apps with their files
       endod map [path]          what fills a folder
       endod ai [off | on | delete]   Apple Intelligence and its models
       endod daemons [off name]  what starts in the background

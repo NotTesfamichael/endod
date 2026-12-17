@@ -31,7 +31,10 @@ Everything here is written for Endod. Don't copy code, text, icons or artwork fr
 7. Autopilot never empties the Trash and only cleans caches the user chose.
 8. Cloud files that aren't downloaded are never downloaded by a scan.
 9. The old value of a setting is saved before it changes. If it can't be saved, nothing changes.
-10. Report only what really happened. Show failures and skipped items, with the reason.
+10. Uninstalling always asks for the password or Touch ID first. Cancelling changes nothing. Apps are asked to quit, never forced.
+11. Files that only look related to an app are shown but never selected.
+12. An exact copy is removed only while the copy that stays still exists.
+13. Report only what really happened. Show failures and skipped items, with the reason.
 
 Never run `--run` or any real cleaning on the developer's own files while testing. Use temporary folders.
 
@@ -39,7 +42,7 @@ Never run `--run` or any real cleaning on the developer's own files while testin
 Never put a name, path or size from one computer in the code. Everything is found by rule. Missing tools don't show empty rows.
 
 ## Speed
-- The disk is read once per scan. Pages look sizes up in that result; they never start their own walk of the home folder.
+- The disk is read once per scan. Pages look sizes up in that result; they never start their own walk of the home folder. After a scan, `Live.swift` re-reads only the folders macOS reports as changed. Only `Engine.apply` may change the scan, on the main thread.
 - No work on the main thread longer than a frame. Animations stop when the app isn't in front.
 - Measure before and after changing the scanner.
 

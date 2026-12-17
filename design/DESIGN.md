@@ -29,3 +29,12 @@ Springs for anything the user moves. Scenes draw 15 to 30 times a second, the po
 
 ## Words
 Buttons are verbs that say what happens: "Delete models", "Move to Trash". Results say what really happened, never what was asked for. If something can't be selected, its details say why.
+
+## Bubbles
+The disk map is a dark stage in both looks, because soap film only shines on dark. Folders are violet, files a little bluer, locked ones grey, chosen ones full of gold. Opening a folder pops its bubble and its contents float out of the same spot. Uninstalling shows one bubble for each app, and it pops when the app is gone. A bubble never pops for something that didn't happen.
+
+## Pointer
+Berry arrow, the same arrow with a bubble on things you can click, berry bar on text. The look menu switches back to the macOS pointer.
+
+## Selection
+Click a row for its details. With two or more selected, the panel describes the whole selection.

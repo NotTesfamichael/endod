@@ -64,20 +64,20 @@ struct ItemRow: View {
     let open = model.info == .item(item.id), on = model.selected.contains(item.id)
     HStack(spacing: 12) {
       Button { model.toggle(item) } label: { Check(on: on && item.selectable, off: !item.selectable).padding(6).contentShape(.rect) }
-        .buttonStyle(.plain).padding(-6).accessibilityLabel("Select \(item.name)").accessibilityAddTraits(on ? .isSelected : [])
-      if item.section == .apps { AppIcon(path: item.paths.first ?? "") }
+        .buttonStyle(Plain()).padding(-6).accessibilityLabel("Select \(item.name)").accessibilityAddTraits(on ? .isSelected : [])
+      if item.section == .apps, item.group != "left" { AppIcon(path: item.paths.first ?? "") }
       VStack(alignment: .leading, spacing: 1) {
         Text(item.name).font(.system(size: 13, weight: .medium)).lineLimit(1).truncationMode(.middle)
         if !item.detail.isEmpty { Text(item.detail).font(.system(size: 11)).foregroundStyle(theme.dim).lineLimit(1).truncationMode(.middle) }
       }
       .frame(maxWidth: .infinity, alignment: .leading).help(item.name)
       if showTag { Text(item.locked ?? item.tag).font(.system(size: 12)).foregroundStyle(item.caution || item.locked == "Needs access" || item.locked == "No lockfile" ? theme.warn : theme.dim).lineLimit(1).minimumScaleFactor(0.85).frame(width: 112, alignment: .trailing) }
-      Text(item.tag == "Size unknown" ? "?" : size(item.bytes)).font(.system(size: 13, weight: .semibold)).monospacedDigit().lineLimit(1).frame(width: 62, alignment: .trailing)
+      Text(item.tag == "Size unknown" ? "?" : size(model.chosen(item).bytes)).font(.system(size: 13, weight: .semibold)).monospacedDigit().lineLimit(1).frame(width: 62, alignment: .trailing)
       Image(systemName: "chevron.right").font(.system(size: 10, weight: .semibold)).foregroundStyle(theme.dim).offset(x: over ? 2 : 0)
     }
     .padding(.horizontal, 14).frame(height: item.detail.isEmpty ? 38 : 48)
     .background(open ? theme.accent.opacity(0.13) : over ? theme.well.opacity(0.7) : .clear)
-    .contentShape(.rect).onTapGesture { model.show(.item(item.id)) }
+    .contentShape(.rect).pointer(.hand).onTapGesture { model.show(.item(item.id)) }
     .onHover { over = $0 }.animation(.easeOut(duration: 0.15), value: over)
     .accessibilityElement(children: .combine).accessibilityAction(named: "Details") { model.show(.item(item.id)) }
   }
@@ -85,9 +85,10 @@ struct ItemRow: View {
 
 struct AppIcon: View {
   let path: String
+  var side: CGFloat = 28
   @State private var image: NSImage?
   var body: some View {
-    ZStack { if let image { Image(nsImage: image).resizable() } }.frame(width: 28, height: 28)
+    ZStack { if let image { Image(nsImage: image).resizable() } }.frame(width: side, height: side)
       .task(id: path) { let p = path; image = await Task.detached { NSWorkspace.shared.icon(forFile: p) }.value }
       .accessibilityHidden(true)
   }
@@ -104,6 +105,7 @@ struct SelectAll: View {
     if !can.isEmpty {
       Button {
         if on.count == can.count { model.selected.subtract(can.map(\.id)) } else { model.selected.formUnion(can.map(\.id)) }
+        model.summarize()
       } label: {
         HStack(spacing: 12) {
           Check(on: on.count == can.count, mixed: !on.isEmpty && on.count < can.count)
@@ -114,7 +116,7 @@ struct SelectAll: View {
         }
         .font(.system(size: 12)).foregroundStyle(theme.dim).padding(.horizontal, 14).frame(height: 38).contentShape(.rect)
       }
-      .buttonStyle(.plain)
+      .buttonStyle(Plain())
       theme.line.frame(height: 1).padding(.horizontal, 14)
     }
   }
@@ -144,7 +146,7 @@ struct SwitchRow: View {
     }
     .padding(.horizontal, 14).padding(.vertical, 9).frame(minHeight: 44)
     .background(model.info == info ? theme.accent.opacity(0.13) : over ? theme.well.opacity(0.7) : .clear)
-    .contentShape(.rect).onTapGesture { model.show(info) }.onHover { over = $0 }.animation(.easeOut(duration: 0.15), value: over)
+    .contentShape(.rect).pointer(.hand).onTapGesture { model.show(info) }.onHover { over = $0 }.animation(.easeOut(duration: 0.15), value: over)
   }
 }
 
@@ -162,7 +164,7 @@ struct Tabs: View {
             .padding(.horizontal, 13).frame(height: 30)
             .background { if id == current { Capsule().fill(theme.card).shadow(color: theme.shadow, radius: 4, y: 2).matchedGeometryEffect(id: "tab", in: space) } }
             .contentShape(.capsule)
-        }.buttonStyle(.plain).accessibilityAddTraits(id == current ? .isSelected : [])
+        }.buttonStyle(Plain()).accessibilityAddTraits(id == current ? .isSelected : [])
       }
     }
     .padding(3).background(theme.up, in: .capsule)
@@ -191,7 +193,7 @@ struct GroupList: View {
           .padding(.horizontal, 13).padding(.vertical, 8)
           .background { if o.id == current { RoundedRectangle(cornerRadius: 14, style: .continuous).fill(theme.card).shadow(color: theme.shadow, radius: 6, y: 3).matchedGeometryEffect(id: "group", in: space) } }
           .contentShape(.rect)
-        }.buttonStyle(.plain)
+        }.buttonStyle(Plain())
       }
     }.frame(width: 190)
   }
@@ -260,7 +262,7 @@ struct Facts2: View {
         Group {
           if stacked { VStack(alignment: .leading, spacing: 1) { Text(r.0).fixedSize(horizontal: false, vertical: true); Text(r.1).foregroundStyle(theme.dim).font(.system(size: 11)) }.frame(maxWidth: .infinity, alignment: .leading) }
           else { HStack(alignment: .top) { Text(r.0).foregroundStyle(theme.dim); Spacer(minLength: 10); Text(r.1).multilineTextAlignment(.trailing) } }
-        }.font(.system(size: 12)).textSelection(.enabled).padding(.vertical, 8)
+        }.font(.system(size: 12)).textSelection(.enabled).pointer(.text).padding(.vertical, 8)
       }
     }.padding(.horizontal, 12).background(theme.well, in: .rect(cornerRadius: 13, style: .continuous))
   }
@@ -272,7 +274,7 @@ struct Code: View {
   var body: some View {
     VStack(alignment: .leading, spacing: 5) {
       ForEach(Array(lines.enumerated()), id: \.offset) { _, line in
-        Text(line).font(.system(size: 12)).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+        Text(line).font(.system(size: 12)).textSelection(.enabled).pointer(.text).fixedSize(horizontal: false, vertical: true)
           .padding(.horizontal, 11).padding(.vertical, 8).frame(maxWidth: .infinity, alignment: .leading)
           .foregroundStyle(.white).background(oklch(0.21, 0.02, theme.hue), in: .rect(cornerRadius: 10, style: .continuous))
       }
