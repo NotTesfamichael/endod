@@ -62,6 +62,15 @@ public enum Shell {
   static func admin(_ commands: [[String]], reason: String) -> Result {
     let script = commands.map { $0.map(quote).joined(separator: " ") }.joined(separator: " && ")
     if getuid() == 0 { return run("/bin/sh", ["-c", script]) }
+    // Use the approval just given (Touch ID or password), so macOS doesn't ask a second time.
+    if let ref = Approval.recent(), let result = Approval.runAsAdmin(script, with: ref) { return result }
+    if Approval.recent() == nil {
+      guard Approval.ask(reason.replacingOccurrences(of: "Endod wants to ", with: "").trimmingCharacters(in: CharacterSet(charactersIn: "."))) else {
+        return Result(status: 1, output: "You cancelled, so nothing changed.")
+      }
+      if let ref = Approval.recent(), let result = Approval.runAsAdmin(script, with: ref) { return result }
+    }
+    // The older way, with macOS's own password prompt, if the one above isn't available.
     func literal(_ text: String) -> String {
       "\"" + text.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"") + "\""
     }

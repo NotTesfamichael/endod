@@ -51,4 +51,4 @@ Never put a name, path or size from one computer in the code. Everything is foun
 Plain words, sentence case, short. Say what happens and whether it can be undone. Buttons are verbs. Gold is used only for space you can get back.
 
 ## Security
-No network code. Administrator work uses the macOS password prompt with fixed commands and quoted arguments. No permanent root helper. Security checks read status and permissions, never the contents of a key.
+No network code. Administrator work uses one macOS authorization dialog (Touch ID or password) with fixed commands and quoted arguments; the approval is reused only for that change's commands, for at most two minutes. The AppleScript password prompt is only a fallback. No permanent root helper. Security checks read status and permissions, never the contents of a key.
