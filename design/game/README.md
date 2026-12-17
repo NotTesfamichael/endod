@@ -12,8 +12,27 @@ All 12 pages, open `index.html` in a browser. Made-up data, nothing touches the 
 - Type: SF Pro only. Titles heavy, condensed, capitals (Swift: `.system(weight: .black).width(.condensed)`). Labels and commands SF Mono.
 
 ## Game moments
-- Page change: the soapberry hops down the sidebar, woven tiles spin shut, a page card stamps down with a shake and a short line, then the tiles flip open. About one second.
-- The soapberry watches the pointer, blinks, and cheers while cleaning.
+- Page change: the soapberry hops down the sidebar to the page, and the page card crashes in like a real object.
+  It bounces off the floor and walls and shakes the window. You can grab it, swing it and throw it. A tap flicks it away, and left alone it falls out after a moment.
+- Every page opens its own way:
+
+| Page | Card | Picture | Panel |
+|---|---|---|---|
+| Overview | slams down | cloths drop onto the rod and bounce | rises |
+| Caches | drops flat | the netela unrolls from the rod | drops |
+| Projects | swings on a pin, then falls | ferns spring out of the basket | pops |
+| Files | slides in and hits the wall | tiles twist in | slides |
+| Disk map | thrown spinning | the quilt zooms out into place | zooms |
+| Apps | launched up from below | stars spin in | spins |
+| AI | falls tilted | the panel unrolls with a wobble | curtain |
+| Startup | swings from the right | the strings stretch taut | slides |
+| Security | slams down | the pendant swings in | drops |
+| Tweaks | thrown spinning | patches flip over | flips |
+| Autopilot | slides in | the loom bounces up from below | rises |
+| History | launched up from below | tassels drop and stretch | curtain |
+
+- Numbers in the stats bar count up when a page opens. Dark pages get a dark card.
+- The soapberry watches the pointer, blinks, flinches when the card crashes, and cheers while cleaning.
 - Cleaning: each item gives a score number with a combo count, gold coins fly into the free-space meter, then a "Clean!" stamp with confetti.
 - Short 8-bit sounds, off with the Sound switch. Reduced motion turns all of it off.
 
@@ -33,4 +52,4 @@ All 12 pages, open `index.html` in a browser. Made-up data, nothing touches the 
 | Autopilot | A loom that weaves by itself |
 | History | Tassels that are pulled back up when put back |
 
-Pictures: `?t=2#projects` skips ahead to a page, `&tr=1` shows the page change, `&go=3` shows a clean, `&ask` the review.
+Pictures: `?t=2#projects` skips ahead to a page, `&card=2&ct=.5` shows page 3 with its card half a second in, `&go=3` shows a clean, `&ask` the review.

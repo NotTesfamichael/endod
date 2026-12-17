@@ -22,7 +22,7 @@ const tune = () => [523, 659, 784, 1046].forEach((f, k) => blip(f, k === 3 ? .22
 
 // ---- Woven strips for dialog and card tops
 const strip = (k, col) => { const c = document.createElement('canvas'); c.width = 480; c.height = 44; band(c.getContext('2d'), 0, 44, k, col, false, 480); return `url(${c.toDataURL()})` }
-$('#find .hem').style.backgroundImage = strip(0, '#e9b231'); const HEMS = [strip(0, '#e9b231'), strip(2, '#3b4ba3'), strip(1, '#3e6b3c'), strip(3, '#4f9a92')]
+$('#find .hem').style.backgroundImage = strip(0, '#e9b231'); const HEMS = [strip(0, '#e9b231'), strip(2, '#3b4ba3'), strip(1, '#3e6b3c'), strip(3, '#4f9a92')], CARDHEM = [[0, '#e9b231'], [2, '#3b4ba3'], [1, '#3e6b3c'], [0, '#4f9a92'], [3, '#7b5ea7'], [4, '#e9b231'], [2, '#7b5ea7'], [1, '#e3b25a'], [0, '#e3b25a'], [3, '#8fb36a'], [4, '#e3b25a'], [2, '#4f9a92']].map(([k, c]) => strip(k, c))
 
 // ---- Icons and the sidebar
 const ICON = { overview: 'M3 10 10 3.5 17 10M5 8.5V17h10V8.5', caches: 'M3.5 5.5h13M8 5.5V3h4v2.5M5 5.5 6 17h8l1-11.5M8.5 9v5M11.5 9v5', projects: 'M2.5 4.5h5.5l2 2h7.5v10h-15z', files: 'M5 2.5h6.5l4 4V17.5H5zM11.5 2.5v4h4', map: 'M3 3h6v8H3zM11 3h6v5h-6zM11 10h6v7h-6zM3 13h6v4H3z', apps: 'M3 3h5.5v5.5H3zM11.5 3H17v5.5h-5.5zM3 11.5h5.5V17H3zM11.5 11.5H17V17h-5.5z', ai: 'M10 2.5 11.8 8.2 17.5 10 11.8 11.8 10 17.5 8.2 11.8 2.5 10 8.2 8.2z', startup: 'M10 2.5v7M6 5.2a6.3 6.3 0 1 0 8 0', security: 'M10 2.5 16.5 5v5c0 3.8-2.8 6.5-6.5 7.5-3.7-1-6.5-3.7-6.5-7.5V5z', tweaks: 'M3 5.5h14M3 10h14M3 14.5h14M7 3.5v4M13 8v4M9 12.5v4', autopilot: 'M10 3a7 7 0 1 1 0 14 7 7 0 0 1 0-14zM10 6.5V10l2.8 2', history: 'M3.5 10A6.5 6.5 0 1 0 5.4 5.4M3.5 2.8v3.4h3.4M10 6.8V10l2.4 1.6' }
@@ -50,7 +50,7 @@ function hop(to) {
   return new Promise(done => { let k = 0; const next = () => { if (k >= path.length) { H0.row = to; H0.hop = null; done(); return } const y1 = rowY(path[k]); H0.hop = { from: H0.y, to: y1, t0: performance.now(), len: 150 }; blip(330 + k * 90, .05, 520 + k * 90); setTimeout(() => { H0.y = y1; k++; next() }, 155) }; next() })
 }
 function heroFrame(now) {
-  let y = H0.y, sq = 1; if (H0.hop) { const u = cl((now - H0.hop.t0) / H0.hop.len); y = mix(H0.hop.from, H0.hop.to, u) - Math.sin(u * Math.PI) * 22; sq = u < .12 || u > .92 ? .82 : 1.08 }
+  let y = H0.y - (H0.jolt > 0 ? Math.sin(H0.jolt / .35 * Math.PI) * 10 : 0), sq = 1; H0.jolt = (H0.jolt || 0) - .016; if (H0.hop) { const u = cl((now - H0.hop.t0) / H0.hop.len); y = mix(H0.hop.from, H0.hop.to, u) - Math.sin(u * Math.PI) * 22; sq = u < .12 || u > .92 ? .82 : 1.08 }
   const joy = V.cheer > 0 || (V.busy && !V.busy.dry), jump = joy && !still ? -Math.abs(Math.sin(T * 9)) * 9 : 0
   hero.style.transform = `translateY(${y + jump}px) scale(${2 - sq}, ${sq})`; hero.style.transformOrigin = '50% 100%'
   $('.eyes', hero).style.display = $('.mouth', hero).style.display = joy ? 'none' : ''; $('.joy', hero).style.display = joy ? '' : 'none'
@@ -58,29 +58,68 @@ function heroFrame(now) {
   $('.pupils', hero).setAttribute('transform', `translate(${Math.cos(a) * d} ${Math.sin(a) * d})`); $('.eyes', hero).setAttribute('transform', T % 3.4 < .12 ? 'translate(0 -.5) scale(1 .12) translate(0 4)' : '')
 }
 
-// ---- Page changes are a little game: woven tiles flip shut over the screen, a page card stamps down, the tiles flip open.
-const TR = { k: 0, open: false }
-async function cover(to, ms) { const from = TR.k, t0 = performance.now(); for (; ;) { const u = cl((performance.now() - t0) / ms); TR.k = mix(from, to, u); if (u >= 1) break; await frame() } }
-const shake = () => $('#win').animate([{ translate: '0 0' }, { translate: '8px 3px' }, { translate: '-6px -2px' }, { translate: '4px 1px' }, { translate: '0 0' }], { duration: 260 })
+// ---- Page changes: the page card crashes onto the screen like a real object. Each page drops it in its own way.
+// It bounces off the floor and walls, you can grab it, swing it and throw it, a tap flicks it away, and left alone it falls out by itself.
+const TR = { k: 0 }, cardEl = $('#card'), CARD = { on: false }, FLOOR = 716, WALL = 216
+// How the card arrives on each page.
+const CRASH = { overview: 'slam', caches: 'drop', projects: 'swing', files: 'slide', map: 'spin', apps: 'launch', ai: 'tilt', startup: 'swingR', security: 'slam', tweaks: 'spin', autopilot: 'slide', history: 'launch' }
+let shaking = null; const shake = (n = 1) => { shaking?.cancel(); const a = 9 * n; shaking = $('#win').animate([{ translate: '0 0' }, { translate: `${a}px ${a * .4}px` }, { translate: `${-a * .7}px ${-a * .3}px` }, { translate: `${a * .4}px ${a * .2}px` }, { translate: '0 0' }], { duration: 240 }) }
+function dust(x, y, n = 14) { const c = ['#ebddb9', '#e0cfa2', '#e9b231', '#fbf4e2']; for (let k = 0; k < n; k++) BITS.push({ x: x + (Math.random() - .5) * 30, y, vx: (Math.random() - .5) * 9, vy: -1 - Math.random() * 5, r: Math.random() * TAU, vr: (Math.random() - .5) * .4, s: 3 + Math.random() * 4, c: c[k % 4], life: .7 }) }
+function cardShow(s, id, n) {
+  $('.hem', cardEl).style.backgroundImage = CARDHEM[n - 1]; $('span', cardEl).textContent = `Page ${n} of 12`; $('b', cardEl).textContent = s ? (s.id === 'map' ? 'Disk map' : s.name) : 'Overview'; $('p', cardEl).textContent = QUIP[id]
+  cardEl.style.display = 'block'; cardEl.classList.toggle('dark', s?.dress === 'dark'); cardEl.style.setProperty('--card', s?.dress === 'sand' ? '#ebddb9' : '#fbf4e2'); const hw = 190, hh = cardEl.offsetHeight / 2, r = Math.random, mode = CRASH[id]
+  Object.assign(CARD, { rise: 0, on: true, hw, hh, I: ((hw * 2) ** 2 + (hh * 2) ** 2) / 12, mode, s: 1, grow: 0, pin: null, held: null, fall: false, life: 2.6, cool: 0 })
+  if (mode === 'drop') Object.assign(CARD, { x: 600 + r() * 200, y: -hh - 40, vx: 0, vy: 200, a: (r() - .5) * .08, w: 0 })
+  if (mode === 'tilt') Object.assign(CARD, { x: 760, y: -hh - 80, vx: -150, vy: 400, a: .7, w: -1.2 })
+  if (mode === 'spin') Object.assign(CARD, { x: 300, y: -hh, vx: 1100, vy: -300, a: -1, w: 7 })
+  if (mode === 'launch') Object.assign(CARD, { x: 560 + r() * 200, y: 760 + hh, vx: (r() - .5) * 300, vy: -2350, a: .2, w: (r() > .5 ? 1 : -1) * 5.5, rise: .7 })
+  if (mode === 'swingR') Object.assign(CARD, { x: 980, y: -hh - 60, vx: -900, vy: 300, a: .5, w: 0, pin: { lx: hw - 26, ly: -hh + 12, x: 950, y: 26, t: 1.1 } })
+  if (mode === 'swing') Object.assign(CARD, { x: 470, y: -hh - 60, vx: 900, vy: 300, a: -.5, w: 0, pin: { lx: -hw + 26, ly: -hh + 12, x: 470, y: 26, t: 1.1 } })
+  if (mode === 'slam') Object.assign(CARD, { x: 708, y: 330, vx: 0, vy: 0, a: -.1, w: 1.6, grow: .26 })
+  if (mode === 'slide') Object.assign(CARD, { x: 1200 + hw + 80, y: 300, vx: -2900, vy: -260, a: .15, w: -1.2 })
+  blip(mode === 'slide' ? 900 : 700, .22, 120, .02, 'triangle'); cardDraw()
+}
+function cardDraw() { const c = CARD; cardEl.style.transform = `translate(${c.x - c.hw}px,${c.y - c.hh}px) rotate(${c.a}rad) scale(${c.s})` }
+function cardStep(dt) {
+  const c = CARD; if (!c.on) return
+  if (c.grow > 0) { c.grow -= dt; c.s = 1 + Math.max(0, c.grow) / .26 * 1.4; if (c.grow <= 0) { c.s = 1; shake(1.4); blip(80, .18, 50, .08); dust(c.x, c.y + c.hh, 24) } cardDraw(); return }
+  if (!c.held && !c.fall) { c.life -= dt; if (c.life <= 0) { c.fall = true; blip(500, .3, 80, .02, 'triangle') } }
+  c.cool -= dt; const n = 5, h = dt / n
+  const force = (lx, ly, tx, ty, K, Cd) => { const co = Math.cos(c.a), si = Math.sin(c.a), rx = lx * co - ly * si, ry = lx * si + ly * co, px = c.x + rx, py = c.y + ry, vx = c.vx - c.w * ry, vy = c.vy + c.w * rx, fx = K * (tx - px) - Cd * vx, fy = K * (ty - py) - Cd * vy; c.vx += fx * h; c.vy += fy * h; c.w += (rx * fy - ry * fx) * h / c.I }
+  for (let k = 0; k < n; k++) {
+    c.vy += 2600 * h; if (c.rise > 0) c.rise -= h
+    if (!c.held && !c.pin && c.rise <= 0 && !c.fall && c.vy > -200) { const d = Math.atan2(Math.sin(c.a), Math.cos(c.a)); if (Math.abs(d) > .6) { c.w -= Math.sign(d) * 70 * h; c.w *= .985 } }
+    if (c.pin) { c.pin.t -= h; force(c.pin.lx, c.pin.ly, c.pin.x, c.pin.y, 260, 3); if (c.pin.t <= 0) { c.pin = null; blip(1400, .05, 1800, .03) } }
+    if (c.held) force(c.held.lx, c.held.ly, mouse.x, mouse.y, 520, 26)
+    c.w *= .9985; c.x += c.vx * h; c.y += c.vy * h; c.a += c.w * h
+    const co = Math.cos(c.a), si = Math.sin(c.a)
+    for (const [lx, ly] of [[-c.hw, -c.hh], [c.hw, -c.hh], [c.hw, c.hh], [-c.hw, c.hh]]) {
+      const rx = lx * co - ly * si, ry = lx * si + ly * co, px = c.x + rx, py = c.y + ry
+      for (const [nx, ny, pen] of [[0, -1, c.fall || c.rise > 0 ? -1 : py - FLOOR], [1, 0, WALL - px], [-1, 0, px - 1200]]) {
+        if (pen <= 0) continue
+        const vx = c.vx - c.w * ry, vy = c.vy + c.w * rx, vn = vx * nx + vy * ny; c.x += nx * pen * .9; c.y += ny * pen * .9; if (vn >= 0) continue
+        const rn = rx * ny - ry * nx, e = vn < -120 ? .32 : 0, j = -(1 + e) * vn / (1 + rn * rn / c.I); c.vx += j * nx; c.vy += j * ny; c.w += rn * j / c.I
+        const tx = -ny, ty = nx, vt = vx * tx + vy * ty, rt = rx * ty - ry * tx, jt = cl(-vt / (1 + rt * rt / c.I), -.5 * j, .5 * j); c.vx += jt * tx; c.vy += jt * ty; c.w += rt * jt / c.I
+        if (vn < -420 && c.cool <= 0) { c.cool = .15; shake(Math.min(1.6, -vn / 1400)); blip(110, .14, 60, .06); dust(px, py, Math.min(22, -vn / 60 | 0)); H0.jolt = .35 }
+      }
+    }
+  }
+  cardDraw(); if ((c.y - 300 > 760 && c.rise <= 0) || c.x < -500 || c.x > 1700) { c.on = false; cardEl.style.display = 'none' }
+}
+cardEl.onpointerdown = e => { const c = CARD; e.preventDefault(); cardEl.setPointerCapture(e.pointerId); const dx = mouse.x - c.x, dy = mouse.y - c.y, co = Math.cos(-c.a), si = Math.sin(-c.a); c.held = { lx: dx * co - dy * si, ly: dx * si + dy * co, x0: mouse.x, y0: mouse.y }; c.pin = null; c.grow = 0; c.s = 1; c.fall = false; blip(500, .04) }
+cardEl.onpointerup = () => { const c = CARD, h = c.held; if (!h) return; c.held = null; if (Math.hypot(mouse.x - h.x0, mouse.y - h.y0) < 6) { c.vy = -1500; c.vx = (c.x > 700 ? 1 : -1) * 600; c.w = (c.x > 700 ? 1 : -1) * 7; c.fall = true; blip(300, .25, 1200, .025, 'triangle') } else c.life = 1.8 }
 async function go(s, item) {
   if (V.busy || V.moving || sheet.open) return
   if (s === V.page) { V.item = item || null; if (s?.id === 'map' && !item && V.path.length > 1) { V.path = [root] } paint(); return }
-  const id = s?.id || 'overview'
+  const id = s?.id || 'overview', n = $$('.nav').findIndex(b => b.dataset.id === id) + 1
   if (still) { set(s, item); H0.row = id; H0.y = rowY(id); return }
-  V.moving = true; V.hot = V.over = null; const hopping = hop(id); blip(140, .28, 620, .025, 'triangle')
-  TR.open = false; await cover(1, 400)
-  set(s, item); const card = $('#card'), n = $$('.nav').findIndex(b => b.dataset.id === id) + 1
-  $('.hem', card).style.backgroundImage = HEMS[n % 4]; $('span', card).textContent = `Page ${n} of 12`; $('b', card).textContent = s ? (s.id === 'map' ? 'Disk map' : s.name) : 'Overview'; $('p', card).textContent = QUIP[id]
-  card.animate([{ transform: 'translate(-50%,-50%) scale(1.8) rotate(-7deg)', opacity: 0 }, { transform: 'translate(-50%,-50%) scale(.94) rotate(1.5deg)', opacity: 1, offset: .65 }, { transform: 'translate(-50%,-50%) scale(1) rotate(-1deg)', opacity: 1 }], { duration: 270, easing: 'cubic-bezier(.4,0,.7,1)', fill: 'forwards' })
-  await wait(230); shake(); blip(96, .14, 60, .07)
-  await Promise.all([hopping, wait(520)])
-  card.animate([{ transform: 'translate(-50%,-50%) scale(1) rotate(-1deg)', opacity: 1 }, { transform: 'translate(-30%,170%) rotate(18deg)', opacity: 1 }], { duration: 380, easing: 'cubic-bezier(.5,0,.85,.4)', fill: 'forwards' }); blip(420, .22, 90, .025, 'triangle')
-  TR.open = true; await cover(0, 460); V.moving = false
+  V.moving = true; V.hot = V.over = null; const hopping = hop(id); set(s, item); cardShow(s, id, n)
+  await hopping; V.moving = false
 }
 function set(s, item) {
   const old = V.page; V.page = s; V.item = item || null; V.hot = null; V.over = null
   if (old !== s) { V.tab = item && s.tabs?.includes(item.tab) ? s.tabs.indexOf(item.tab) : 0; V.sort = 'Size'; V.at = T; if (s) for (const i of s.id === 'map' ? here() : s.items) i.grow = 0; if (!s) V.path = [root]; mapIn = null }
-  wear(); paint()
+  V.fresh = old !== s; wear(); paint()
 }
 function wear() { const d = D(), st = $('#win').style; st.setProperty('--bg', d.bg); st.setProperty('--fg', d.ink); st.setProperty('--edge', d.edge) }
 function cloths() { let most = 0; for (const s of HANG) { const m = s.m; makeCloth(s, DRESS[s.dress]); s.m = m; s.go = '#ff5b35'; most = Math.max(most, s.rows.length) } V.oc = Math.min(5.4, 470 / most) }
@@ -120,6 +159,7 @@ function paint() {
   const [n, w, calm] = !s ? [V.scanning ? 0 : l.length, 'items'] : s.id === 'map' ? [here().length, 'places', 1] : bytes(s) ? [l.length, 'chosen'] : s.mode === 'check' ? [ok, 'to fix'] : s.mode === 'log' ? [s.items.filter(i => !i.fixed && !i.back).length, 'to undo', 1] : [on, 'are on', 1]
   bd.hidden = !n; bd.className = `badge disp ${calm ? 'calm' : ''}`; bd.innerHTML = `<b>${n}</b><span class="mono">${w}</span>`
   const pn = $('#panel'), b = el('<div class="body"></div>'); pn.replaceChildren(stats(s, l, total), b)
+  if (V.fresh) { V.fresh = false; requestAnimationFrame(() => enterPanel(id)) }
   if (!s) return overview(b, l, total)
   if (V.item) return detail(b, V.item)
   if (s.id === 'map' && V.path.length > 1) { const k = el(`<button class="back">← ${V.path.slice(0, -1).map(x => x.n).join(' / ')} <kbd>esc</kbd></button>`); k.onclick = up; b.append(k) }
@@ -127,6 +167,13 @@ function paint() {
   if (s.tabs) { const tb = el('<div class="tabs mono"></div>'); s.tabs.forEach((x, k) => { const q = el(`<button class="${k === V.tab ? 'on' : ''}">${x}</button>`); q.onclick = () => { V.tab = k; blip(620, .03); paint() }; tb.append(q) }); if (bytes(s)) { const o = s.id === 'projects' ? ['Size', 'Oldest', 'Name'] : ['Size', 'Name'], q = el(`<button class="sort">By ${V.sort.toLowerCase()}</button>`); q.onclick = () => { V.sort = o[(o.indexOf(V.sort) + 1) % o.length]; paint() }; tb.append(q) } b.append(tb) }
   const ul = el('<ul></ul>'); ul.append(...shown(s).map(row)); b.append(ul)
   const f = el('<div class="foot"></div>'); b.append(f); foot(f, l, total)
+}
+const PANEL = { overview: 'rise', caches: 'drop', projects: 'pop', files: 'slide', map: 'zoom', apps: 'spin', ai: 'curtain', startup: 'slide', security: 'drop', tweaks: 'flip', autopilot: 'rise', history: 'curtain' }
+const PANELK = { rise: [{ transform: 'translateY(40px)', opacity: 0 }, { transform: 'none', opacity: 1 }], drop: [{ transform: 'translateY(-60px)', opacity: 0 }, { transform: 'translateY(8px)', opacity: 1, offset: .7 }, { transform: 'none', opacity: 1 }], pop: [{ transform: 'scale(.6)', opacity: 0 }, { transform: 'scale(1.06)', opacity: 1, offset: .7 }, { transform: 'none', opacity: 1 }], slide: [{ transform: 'translateX(90px) skewX(-12deg)', opacity: 0 }, { transform: 'translateX(-6px) skewX(3deg)', opacity: 1, offset: .75 }, { transform: 'none', opacity: 1 }], zoom: [{ transform: 'scale(1.4)', opacity: 0, filter: 'blur(3px)' }, { transform: 'none', opacity: 1, filter: 'none' }], spin: [{ transform: 'rotate(-8deg) translateY(30px)', opacity: 0 }, { transform: 'rotate(2deg)', opacity: 1, offset: .7 }, { transform: 'none', opacity: 1 }], curtain: [{ transform: 'scaleY(0)', transformOrigin: 'top', opacity: 0 }, { transform: 'none', transformOrigin: 'top', opacity: 1 }], flip: [{ transform: 'perspective(600px) rotateX(-90deg)', transformOrigin: 'top', opacity: 0 }, { transform: 'perspective(600px) rotateX(12deg)', transformOrigin: 'top', opacity: 1, offset: .7 }, { transform: 'none', transformOrigin: 'top', opacity: 1 }] }
+function enterPanel(id) {
+  if (still) return; const k = PANELK[PANEL[id]], parts = [...$$('#panel .stats > div'), ...$$('#panel .body > *:not(ul)'), ...$$('#panel .body li, #panel .body .tile')].slice(0, 24)
+  parts.forEach((e, n) => e.animate(k, { duration: 420, delay: 60 + n * 35, easing: 'cubic-bezier(.2,.8,.3,1)', fill: 'backwards' }))
+  for (const b of $$('#panel .stats b')) { const t = b.firstChild; if (!t || t.nodeType !== 3) continue; const goal = parseFloat(t.data); if (isNaN(goal)) continue; const dec = t.data.includes('.') ? 1 : 0, t0 = performance.now(); const tickN = now => { const u = cl((now - t0) / 650), e = 1 - (1 - u) ** 3; t.data = (goal * e).toFixed(dec); if (u < 1) requestAnimationFrame(tickN) }; requestAnimationFrame(tickN) }
 }
 function overview(b, l, total) {
   b.append(el(`<p class="lead">${V.scanning ? 'Endod only reads while it looks. Nothing changes.' : l.length || V.busy ? `${many(l.length, 'thing')} you haven't needed for a while. The tomato parts of the cloths are what goes.` : `${gb(V.freed)} GB is free again. Your tools rebuild what they need.`}</p>`))
@@ -220,7 +267,7 @@ function pop(text, x, y, sub) { const e = el(`<div class="pop disp">${text}${sub
 function token(q, x, y, s, turn) { q.save(); q.translate(x, y); q.scale(Math.max(.15, Math.abs(Math.cos(turn))), 1); diamond(q, 0, 0, s + 2.5, '#2b1f1c'); diamond(q, 0, 0, s, '#e9b231'); diamond(q, 0, 0, s * .5, '#fbf4e2'); q.restore() }
 function effects(dt) {
   fx.setTransform(R, 0, 0, R, 0, 0); fx.clearRect(0, 0, 1200, 760)
-  if (TR.k > .001) { // the woven tiles
+  if (false) { // the woven tiles
     const S = 64, x0 = 216, cols = ['#e9b231', '#3b4ba3', '#3e6b3c', '#4f9a92']; fx.save(); fx.beginPath(); fx.rect(x0, 0, 984, 716); fx.clip()
     for (let j = 0; j <= 716 / (S / 2) + 1; j++) for (let i = 0; i <= 984 / S + 1; i++) {
       const cx = x0 + i * S + (j % 2 ? S / 2 : 0), cy = j * S / 2, d = cl((cx - x0) / 984 * .78 + Math.abs(cy - 358) / 716 * .44), q = cl(TR.k * 1.9 - (TR.open ? 1 - d : d) * .9); if (q <= 0) continue
@@ -269,8 +316,27 @@ function ball(x, y, th) {
   for (let k = 0; k < 4; k++) { g.rotate(.85); g.strokeStyle = k % 2 ? 'rgba(255,255,255,.5)' : 'rgba(80,10,0,.45)'; for (let a = -r; a < r; a += 6) { g.beginPath(); g.ellipse(a, 0, r * .32, r * 1.1, 0, -1.2, 1.2); g.stroke() } } g.restore()
   if (b > .1) { g.fillStyle = '#2b1f1c'; g.font = '900 20px system-ui'; g.textAlign = 'left'; g.fillText(`${gb(b)} GB`, x + r + 12, y + 7) }
 }
+// How the picture of each page arrives.
+const easeBack = u => 1 + 2.4 * (u - 1) ** 3 + 1.4 * (u - 1) ** 2, wobble = u => u >= 1 ? 1 : 1 - Math.cos(u * Math.PI * 4.5) * Math.exp(-u * 6)
+const bounce = u => { const n = 7.5625, d = 2.75; if (u < 1 / d) return n * u * u; if (u < 2 / d) return n * (u -= 1.5 / d) * u + .75; if (u < 2.5 / d) return n * (u -= 2.25 / d) * u + .9375; return n * (u -= 2.625 / d) * u + .984375 }
+const about = (x, y, f) => { g.translate(x, y); f(); g.translate(-x, -y) }
+const ENTER = {
+  overview: u => g.translate(0, -720 * (1 - bounce(u))),
+  caches: () => {},
+  projects: u => about(496, 650, () => { const k = Math.max(.01, easeBack(u)); g.scale(k, k) }),
+  files: u => about(496, 400, () => { const k = easeBack(u); g.rotate(-1.1 * (1 - k)); g.scale(Math.max(.01, k), Math.max(.01, k)) }),
+  map: u => { g.globalAlpha = cl(u * 2); about(496, 400, () => { const k = mix(2.4, 1, 1 - (1 - u) ** 4); g.scale(k, k) }) },
+  apps: u => about(496, 400, () => { const k = 1 - (1 - u) ** 3; g.rotate(TAU * (1 - k)); g.scale(Math.max(.01, k), Math.max(.01, k)) }),
+  ai: u => about(496, 118, () => g.scale(1, Math.max(.01, wobble(u)))),
+  startup: u => about(496, 400, () => g.scale(Math.max(.01, wobble(u)), 1)),
+  security: u => about(496, -40, () => { g.rotate(.9 * Math.cos(u * 11) * (1 - u) ** 2); g.translate(0, -500 * (1 - Math.min(1, u * 3)) ** 2) }),
+  tweaks: u => about(496, 400, () => g.scale(Math.max(.02, Math.abs(Math.cos((1 - (1 - u) ** 2) * TAU))), 1)),
+  autopilot: u => g.translate(0, 720 * (1 - bounce(u))),
+  history: u => about(496, 118, () => { g.translate(0, -560 * (1 - Math.min(1, u * 2.2)) ** 2); g.scale(1, Math.max(.01, wobble(u))) }),
+}
 function draw() {
   const d = D(), page = V.page; g.setTransform(R, 0, 0, R, -216 * R, 0); g.clearRect(216, 0, 560, 716); g.lineJoin = 'round'
+  const ent = cl((T - (V.at ?? -9)) / .95); g.save(); if (ent < 1 && !still) ENTER[page?.id || 'overview'](ent)
   if (!page) {
     ground(g, 496, 682, 236, 17); g.fillStyle = '#8a4a32'; g.fillRect(232, 150, 10, 534); g.fillRect(750, 150, 10, 534)
     let th = null; HANG.forEach((s, k) => { s.x = OVX + k * OVG; const x = hang(g, s, s.x, OVW, V.oc, T, { k, still, woven: V.woven, y0: OVY }); if (x) th = x; if (V.over === s) { g.fillStyle = '#ff5b35'; g.fillRect(s.x, OVY - 2, OVW, 5) } })
@@ -286,6 +352,7 @@ function draw() {
     else { const l = page.id === 'apps' ? page.items.filter(i => i.vis > .03 || i.gone) : page.items; SCENES[page.id](g, d, still ? 0 : T, l, page, cv.dt || 0) }
     g.restore()
   }
+  g.restore()
   // Thread texture and a soft light from the top left, over everything drawn.
   g.save(); g.globalCompositeOperation = 'source-atop'; g.fillStyle = g.createPattern(TW, 'repeat'); g.fillRect(216, 0, 560, 716); const lg = g.createLinearGradient(216, 0, 776, 716); lg.addColorStop(0, 'rgba(255,250,235,.14)'); lg.addColorStop(1, 'rgba(40,20,10,.12)'); g.fillStyle = lg; g.fillRect(216, 0, 560, 716); g.restore()
   // The label under the pointer
@@ -303,6 +370,6 @@ const q = new URLSearchParams(location.search), [pid, nth] = location.hash.slice
 if (skip) document.body.classList.add('shot')
 if (pid || skip) { for (let n = 0; n < 170; n++) step(1 / 60) } if (pid && P.some(p => p.id === pid)) { set(P.find(p => p.id === pid)); H0.row = pid; H0.y = rowY(pid); V.tab = +q.get('tab') || 0; if (nth) V.item = shown(V.page)[+nth]; paint() }
 if (q.has('go')) { V.busy = { list: chosen(), at: 0 }; chosen().forEach((i, k) => { if (k < (+q.get('go') || 2)) { i.gone = true; V.freed += i.v } }); V.cheer = 1 } if (q.has('ask')) review(chosen())
-if (q.has('tr')) { TR.k = +q.get('tr'); const c = $('#card'); $('span', c).textContent = 'Page 3 of 12'; $('b', c).textContent = 'Projects'; $('p', c).textContent = QUIP.projects; $('.hem', c).style.backgroundImage = HEMS[3]; c.style.transform = 'translate(-50%,-50%) rotate(-1deg)' }
+if (q.has('card')) { const m = +q.get('card'); set(P[m + 1]); cardShow(P[m + 1], P[m + 1].id, m + 4); for (let n = 0; n < (+q.get('ct') || 1.2) * 60; n++) cardStep(1 / 60) }
 for (let n = 0; n < skip * 60; n++) { step(1 / 60); if (n % 4 === 0) draw() }
-let last = performance.now(); const loop = now => { const dt = Math.min(.05, (now - last) / 1000); last = now; if (!skip) step(dt); draw(); effects(dt); heroFrame(now); meter(); requestAnimationFrame(loop) }; requestAnimationFrame(loop)
+let last = performance.now(); const loop = now => { const dt = Math.min(.05, (now - last) / 1000); last = now; if (!skip) step(dt); draw(); cardStep(dt); effects(dt); heroFrame(now); meter(); requestAnimationFrame(loop) }; requestAnimationFrame(loop)
