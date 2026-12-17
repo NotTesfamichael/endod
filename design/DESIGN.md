@@ -17,6 +17,8 @@ All colors come from `Theme` in OKLCH. Each page has one hue and the whole windo
 SF Pro, the Mac's own font. 11 to 13 points for rows, 17 for panel titles, 27 for page titles, 88 for the one number that matters. Columns of numbers use equal-width digits. Commands use the same font on a dark background.
 
 ## Layout
+The window is always 1200 × 760 and can't be resized. Rows have fixed columns: the name takes what is left, the label 112, the size 62. While cleaning, every item shows its state and the step it is on.
+
 - Sidebar: pages, with the matching command next to each name. Free space at the bottom.
 - Colored header with a small moving scene drawn from real facts, such as one bar for each security check.
 - Lists are one white card with lines between the rows. Click a row to open details on the right.

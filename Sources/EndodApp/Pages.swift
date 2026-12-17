@@ -105,7 +105,7 @@ struct Tile: View {
         Text(text).font(.system(size: 12)).opacity(0.93).multilineTextAlignment(.leading).lineLimit(3)
         Spacer(minLength: 0)
       }
-      .padding(16).frame(maxWidth: .infinity, minHeight: 226, maxHeight: 226, alignment: .topLeading)
+      .padding(16).frame(maxWidth: .infinity, minHeight: 218, maxHeight: 218, alignment: .topLeading)
       .background(alignment: .bottom) { LiveScene(page: page, facts: model.facts(page), rate: over ? 30 : 15).frame(height: 108).scaleEffect(over ? 1.06 : 1, anchor: .bottom) }
       .foregroundStyle(.white)
       .background { Glow(hue: page.hue).matchedGeometryEffect(id: page, in: space) }
@@ -145,12 +145,12 @@ struct Hero: View {
         }
       }.padding(28).frame(maxHeight: .infinity, alignment: .bottom)
     }
-    .frame(height: 396).clipShape(.rect(cornerRadius: 28, style: .continuous)).card(28)
+    .frame(height: 366).clipShape(.rect(cornerRadius: 28, style: .continuous)).card(28)
     .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
     .onContinuousHover { hover in
       guard case .active(let at) = hover else { return }
       let speed = at.x - lastX
-      if abs(at.y - 396 * CGFloat(1 - model.sea.level)) < 70 { model.sea.push(at.x / width, min(4, max(-4, speed * 0.12))) }
+      if abs(at.y - 366 * CGFloat(1 - model.sea.level)) < 70 { model.sea.push(at.x / width, min(4, max(-4, speed * 0.12))) }
       lastX = at.x
     }
     .onChange(of: target(ready), initial: true) { _, new in model.sea.target = new }
@@ -219,7 +219,7 @@ struct Floats: View {
   let sea: Sea
   let width: CGFloat
   var body: some View {
-    let dirs = Array((model.findings?.scan.root.children ?? []).sorted { $0.bytes > $1.bytes }.prefix(width < 860 ? 3 : 5))
+    let dirs = Array((model.findings?.scan.root.children ?? []).sorted { $0.bytes > $1.bytes }.prefix(5))
     let space = width - 440, sum = dirs.reduce(0) { $0 + radius($1, dirs) * 2 }, fit = min(1.5, Double(space) / max(1, sum))
     let order = (dirs.count > 3 ? [3, 1, 4, 0, 2] : [1, 0, 2]).filter { $0 < dirs.count }
     TimelineView(.animation(minimumInterval: 1.0 / 30, paused: !moving)) { _ in
@@ -238,7 +238,7 @@ struct Floats: View {
     var x = Double(width) - 24 - list.reduce(0) { $0 + $1.1 * 2 + 4 }
     return list.map { dir, r in
       defer { x += r * 2 + 4 }
-      let u = (x + r) / Double(width), y = Double(sea.surface(u, 396)), slope = Double(sea.surface(u + 0.02, 396) - sea.surface(u - 0.02, 396))
+      let u = (x + r) / Double(width), y = Double(sea.surface(u, 366)), slope = Double(sea.surface(u + 0.02, 366) - sea.surface(u - 0.02, 366))
       return Placed(dir: dir, r: r, x: x + r, y: y - r * 0.28, tilt: min(9, max(-9, slope * 0.7)))
     }
   }
@@ -398,7 +398,7 @@ struct AIPage: View {
           }
         }
       }
-      ModelsCard().onGeometryChange(for: Bool.self) { $0.size.width < 560 } action: { narrow = $0 }
+      ModelsCard().onGeometryChange(for: Bool.self) { $0.size.width < 700 } action: { narrow = $0 }
     }
   }
 }
@@ -553,7 +553,7 @@ struct MapPage: View {
       crumbs(entries.reduce(0) { $0 + $1.bytes })
       if model.findings == nil { NeedsScan(); Spacer() } else {
         HStack(alignment: .top, spacing: 12) {
-          ScrollView { Rows(data: entries) {} row: { row($0) }.padding(.bottom, 14) }.scrollClipDisabled().frame(minWidth: 250, maxWidth: .infinity)
+          ScrollView { Rows(data: entries) {} row: { row($0) }.padding(.bottom, 14) }.scrollClipDisabled().frame(width: 360)
           GeometryReader { g in
             ZStack {
               ForEach(pack(Array(entries.prefix(40)), g.size), id: \.entry.id) { p in
@@ -561,7 +561,7 @@ struct MapPage: View {
                   .onTapGesture { tap(p.entry) }.transition(.scale(scale: 0.3).combined(with: .opacity))
               }
             }.animation(.smoothly, value: g.size.width).animation(.smoothly, value: model.mapPath)
-          }.frame(minWidth: 180, maxWidth: .infinity, maxHeight: 460).card()
+          }.frame(maxWidth: .infinity, maxHeight: 460).card()
         }
       }
     }.padding(EdgeInsets(top: 2, leading: 10, bottom: 14, trailing: 18))

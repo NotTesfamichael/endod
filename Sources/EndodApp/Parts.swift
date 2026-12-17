@@ -10,14 +10,14 @@ struct Band: View {
   let space: Namespace.ID
   var body: some View {
     ZStack(alignment: .leading) {
-      LiveScene(page: page, facts: model.facts(page)).containerRelativeFrame(.horizontal, alignment: .trailing) { w, _ in w * 0.46 }
+      LiveScene(page: page, facts: model.facts(page)).containerRelativeFrame(.horizontal, alignment: .trailing) { w, _ in w * 0.42 }
         .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.4)], startPoint: .leading, endPoint: .trailing))
         .frame(maxWidth: .infinity, alignment: .trailing)
       VStack(alignment: .leading, spacing: 8) {
         Text(title).font(.system(size: 27, weight: .bold)).tracking(-0.4).contentTransition(.numericText())
         Text(text).font(.system(size: 13)).opacity(0.94).fixedSize(horizontal: false, vertical: true)
       }
-      .containerRelativeFrame(.horizontal, alignment: .leading) { w, _ in w * 0.5 }.padding(.leading, 28)
+      .containerRelativeFrame(.horizontal, alignment: .leading) { w, _ in w * 0.48 }.padding(.leading, 28)
     }
     .foregroundStyle(.white).frame(height: 156)
     .background { Glow(hue: page.hue).matchedGeometryEffect(id: page, in: space) }
@@ -70,9 +70,9 @@ struct ItemRow: View {
         Text(item.name).font(.system(size: 13, weight: .medium)).lineLimit(1).truncationMode(.middle)
         if !item.detail.isEmpty { Text(item.detail).font(.system(size: 11)).foregroundStyle(theme.dim).lineLimit(1).truncationMode(.middle) }
       }
-      Spacer(minLength: 8)
-      if showTag { Text(item.locked ?? item.tag).font(.system(size: 12)).foregroundStyle(item.caution || item.locked == "Needs access" || item.locked == "No lockfile" ? theme.warn : theme.dim).lineLimit(1).layoutPriority(1) }
-      Text(item.tag == "Size unknown" ? "?" : size(item.bytes)).font(.system(size: 13, weight: .semibold)).monospacedDigit().fixedSize().frame(minWidth: 58, alignment: .trailing)
+      .frame(maxWidth: .infinity, alignment: .leading).help(item.name)
+      if showTag { Text(item.locked ?? item.tag).font(.system(size: 12)).foregroundStyle(item.caution || item.locked == "Needs access" || item.locked == "No lockfile" ? theme.warn : theme.dim).lineLimit(1).minimumScaleFactor(0.85).frame(width: 112, alignment: .trailing) }
+      Text(item.tag == "Size unknown" ? "?" : size(item.bytes)).font(.system(size: 13, weight: .semibold)).monospacedDigit().lineLimit(1).frame(width: 62, alignment: .trailing)
       Image(systemName: "chevron.right").font(.system(size: 10, weight: .semibold)).foregroundStyle(theme.dim).offset(x: over ? 2 : 0)
     }
     .padding(.horizontal, 14).frame(height: item.detail.isEmpty ? 38 : 48)

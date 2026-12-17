@@ -49,9 +49,11 @@ import SwiftUI
       model.searching = true; await wait(0.6); snap("26-search"); model.searching = false
       UserDefaults.standard.set("dark", forKey: "look"); model.go(.overview); await wait(1.5); snap("27-dark"); model.go(.projects); await wait(1); snap("28-dark-projects")
       UserDefaults.standard.set("light", forKey: "look")
-      NSApp.windows.first { $0.isVisible && $0.frame.width > 600 }?.setContentSize(NSSize(width: 1020, height: 700)); model.go(.overview); await wait(1.5); snap("29-small")
+      model.go(.overview); await wait(1.5); snap("29-small")
       model.go(.ai); model.show(.ai("mail")); model.turnOffAI(); await wait(1.2); snap("30-small-ai")
       model.info = nil; model.go(.map); await wait(1.2); snap("31-small-map")
+      model.go(.caches); model.info = model.items(.caches).first.map { .item($0.id) }; await wait(1.2); snap("32-caches-open")
+      if let w = NSApp.windows.first(where: { $0.isVisible && $0.frame.width > 600 }) { print(w.frame.size, "resizable:", w.styleMask.contains(.resizable), "min", w.contentMinSize, "max", w.contentMaxSize) }
       print("done"); NSApp.terminate(nil)
     }
   }

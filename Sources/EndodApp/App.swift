@@ -10,7 +10,7 @@ import SwiftUI
 
   var body: some Scene {
     Window("Endod", id: "main") { Root().environment(model) }
-      .windowStyle(.hiddenTitleBar).defaultSize(width: 1280, height: 840).windowResizability(.contentMinSize)
+      .windowStyle(.hiddenTitleBar).windowResizability(.contentSize)
       .commands {
         CommandGroup(replacing: .newItem) {}
         CommandGroup(after: .appInfo) { Button("Install the endod Command…") { installCommand() } }
@@ -44,6 +44,7 @@ final class Delegate: NSObject, NSApplicationDelegate {
 }
 
 struct Root: View {
+  static let size = CGSize(width: 1200, height: 760)
   @Environment(Model.self) private var model
   @Environment(\.colorScheme) private var scheme
   @Environment(\.accessibilityReduceMotion) private var still
@@ -69,8 +70,9 @@ struct Root: View {
     .overlay { if model.searching { Search() } }
     .overlay(alignment: .bottom) { toast(theme) }
     .font(.system(size: 13)).foregroundStyle(theme.ink)
-    .background(theme.window).ignoresSafeArea()
-    .frame(minWidth: 1020, minHeight: 700)
+    // One fixed size, so every column has a known width and nothing can collide.
+    .frame(width: Root.size.width, height: Root.size.height).background(theme.window).ignoresSafeArea()
+    .frame(width: Root.size.width, height: Root.size.height - 28)
     .environment(\.theme, theme).environment(\.moving, visible && front && !still)
     .preferredColorScheme(look == "auto" ? nil : look == "dark" ? .dark : .light)
     .animation(.easeInOut(duration: 0.4), value: model.page.hue)
