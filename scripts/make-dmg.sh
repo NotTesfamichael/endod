@@ -56,4 +56,10 @@ sync
 hdiutil detach -quiet "$mount"
 hdiutil convert $rw -format UDZO -imagekey zlib-level=9 -o build/Endod.dmg >/dev/null
 /bin/rm -f $rw
+# The file itself shows the Endod icon in Finder too.
+swift - build/Endod.icns build/Endod.dmg <<'SWIFT'
+import AppKit
+let a = CommandLine.arguments
+guard let icon = NSImage(contentsOfFile: a[1]), NSWorkspace.shared.setIcon(icon, forFile: a[2]) else { print("Could not set the file icon."); exit(1) }
+SWIFT
 echo "Built build/Endod.dmg ($(du -h build/Endod.dmg | cut -f1 | xargs))"
