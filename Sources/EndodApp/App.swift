@@ -70,7 +70,7 @@ struct Root: View {
       }
       .allowsHitTesting(model.sheet != .cleaning || true)
       Effects().allowsHitTesting(false)
-      if show.cardOn { PageCard() }
+      if show.cardOn && model.sheet == nil && !model.searching { PageCard() }
       if let t = model.toast { ToastView(toast: t) }
       if let s = model.sheet, s != .cleaning, !hold { Dialog(sheet: s) }
       if model.searching { Search() }
@@ -98,6 +98,7 @@ struct Root: View {
     }
     .onChange(of: model.job?.lines.count ?? 0) { _, n in cleaned(n) }
     .onChange(of: model.sheet) { old, new in finished(old, new) }
+    .onChange(of: model.searching) { _, on in if on { clearCard() } }
     .onReceive(NotificationCenter.default.publisher(for: .shake)) { _ in shakes += 1 }
     .onReceive(NotificationCenter.default.publisher(for: NSWindow.didChangeOcclusionStateNotification)) { note in
       if let w = note.object as? NSWindow, w.identifier?.rawValue.contains("main") == true { visible = w.occlusionState.contains(.visible) }
@@ -151,8 +152,15 @@ struct Root: View {
     seen = n
   }
 
+  /// A dialog or search is opening: the page card leaves at once instead of falling behind it.
+  private func clearCard() {
+    Play.shared.card.on = false; Play.shared.card.held = nil
+    show.cardOn = false
+  }
+
   /// The clean is over: a stamp, confetti and a shake, then the receipt.
   private func finished(_ old: Model.Sheet?, _ new: Model.Sheet?) {
+    if new != nil { clearCard() }
     if new == .cleaning { seen = 0; front = true }
     if old == .cleaning { front = NSApp.isActive }
     guard old == .cleaning, case .receipt(let r) = new, !r.dry, r.lines.contains(where: \.outcome.good), !still else { return }

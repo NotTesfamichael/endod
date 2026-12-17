@@ -35,7 +35,7 @@ import SwiftUI
       model.go(.map); await wait(1.2)
       if let d = model.map().0.first { act(model, Spec(id: "dir:" + d.path, name: d.name, act: .dir(d.path)), box: Play.shared.lastList.first { $0.id == "dir:" + d.path }?.box) }
       await wait(0.2); snap("22-map-zoom"); await wait(1.2); snap("23-map-in")
-      model.go(.caches); await wait(1.5)
+      model.go(.overview); await wait(1.5); model.go(.caches); await wait(0.3)
       model.review(model.picked); await wait(0.8); snap("24-review")
       if case .review(let items) = model.sheet { model.clean(items) } // Dry run: only checks.
       await wait(0.25); snap("25-checking")
