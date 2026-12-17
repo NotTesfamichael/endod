@@ -1,45 +1,55 @@
 import EndodCore
 import SwiftUI
 
-/// A color from lightness, strength and hue, so every section keeps the same contrast.
-func oklch(_ l: Double, _ c: Double, _ h: Double, _ alpha: Double = 1) -> Color {
-  let a = c * cos(h * .pi / 180), b = c * sin(h * .pi / 180)
-  let x = pow(l + 0.3963377774 * a + 0.2158037573 * b, 3)
-  let y = pow(l - 0.1055613458 * a - 0.0638541728 * b, 3)
-  let z = pow(l - 0.0894841775 * a - 1.2914855480 * b, 3)
-  func gamma(_ v: Double) -> Double {
-    let v = min(1, max(0, v))
-    return v <= 0.0031308 ? 12.92 * v : 1.055 * pow(v, 1 / 2.4) - 0.055
+/// A color kept as numbers, so the woven drawings can mix it.
+struct RGB: Hashable {
+  var r, g, b: Double
+  init(_ hex: UInt32) { r = Double(hex >> 16 & 255) / 255; g = Double(hex >> 8 & 255) / 255; b = Double(hex & 255) / 255 }
+  init(r: Double, g: Double, b: Double) { self.r = r; self.g = g; self.b = b }
+  var color: Color { Color(.sRGB, red: r, green: g, blue: b) }
+  var cg: CGColor { CGColor(srgbRed: r, green: g, blue: b, alpha: 1) }
+  func mix(_ o: RGB, _ k: Double) -> RGB {
+    if k < 0.01 { return self }
+    if k > 0.99 { return o }
+    return RGB(r: r + (o.r - r) * k, g: g + (o.g - g) * k, b: b + (o.b - b) * k)
   }
-  return Color(.sRGB,
-    red: gamma(4.0767416621 * x - 3.3077115913 * y + 0.2309699292 * z),
-    green: gamma(-1.2684380046 * x + 2.6097574011 * y - 0.3413193965 * z),
-    blue: gamma(-0.0041960863 * x - 0.7034186147 * y + 1.7076147010 * z), opacity: alpha)
+  /// True for colors that need dark thread on top.
+  var light: Bool { r * 0.3 + g * 0.59 + b * 0.11 > 165.0 / 255 }
 }
 
-struct Theme: Equatable {
-  var hue: Double = 265
-  var dark = false
-  static let gold = Color(.sRGB, red: 1, green: 0.773, blue: 0.18)
-  static let amber = Color(.sRGB, red: 1, green: 0.604, blue: 0.122)
-  static var fill: LinearGradient { LinearGradient(colors: [gold, amber], startPoint: .top, endPoint: .bottom) }
+/// Paper, dark ink and one tomato. Tomato only ever means "this goes".
+/// Everything that stays is woven in cobalt, forest, teal, marigold or purple.
+enum Ink {
+  static let paper = RGB(0xf7ecd3), paper2 = RGB(0xebddb9), paper3 = RGB(0xfbf4e2), desk = RGB(0xe0cfa2)
+  static let ink = RGB(0x2b1f1c), soft = RGB(0x6a564c), go = RGB(0xff5b35), go2 = RGB(0xd9431f)
+  static let gold = RGB(0xe3b25a), forest = RGB(0x3e6b3c), cobalt = RGB(0x3b4ba3), teal = RGB(0x4f9a92)
+  static let marigold = RGB(0xe9b231), purple = RGB(0x7b5ea7), berry = RGB(0xf2b134), cream = RGB(0xefe0bd), grass = RGB(0x8fb36a)
+}
 
-  private func pick(_ l: Color, _ d: Color) -> Color { dark ? d : l }
-  var window: Color { pick(oklch(0.952, 0.01, hue), oklch(0.19, 0.022, hue)) }
-  var card: Color { pick(.white, oklch(0.245, 0.026, hue)) }
-  var well: Color { pick(oklch(0.955, 0.012, hue), oklch(0.3, 0.03, hue)) }
-  var up: Color { pick(oklch(0.925, 0.02, hue), oklch(0.355, 0.035, hue)) }
-  var ink: Color { pick(oklch(0.21, 0.03, hue), oklch(0.97, 0.006, hue)) }
-  var paper: Color { pick(.white, oklch(0.2, 0.03, hue)) }
-  var dim: Color { pick(oklch(0.47, 0.03, hue), oklch(0.78, 0.02, hue)) }
-  var line: Color { pick(oklch(0.25, 0.03, hue, 0.09), oklch(0.95, 0.02, hue, 0.1)) }
-  var accent: Color { pick(oklch(0.52, 0.19, hue), oklch(0.76, 0.14, hue)) }
-  var warn: Color { pick(Color(.sRGB, red: 0.7, green: 0.15, blue: 0.12), Color(.sRGB, red: 1, green: 0.67, blue: 0.61)) }
-  var shadow: Color { dark ? .black.opacity(0.35) : oklch(0.3, 0.08, hue, 0.14) }
+/// Three grounds: paper for the pages that free space, dark cloth with gold for the pages that control the Mac, sand for the rest.
+struct Dress: Equatable {
+  let bg, ink, dim, go, panel, pin, edge: RGB
+  let stay: [RGB]
+  var dark: Bool { self == .dark }
+  static let paper = Dress(bg: Ink.paper, ink: Ink.ink, dim: Ink.soft, go: Ink.go, panel: Ink.paper3, pin: Ink.ink, edge: Ink.ink, stay: [Ink.cobalt, Ink.forest, Ink.teal, Ink.marigold])
+  static let dark = Dress(bg: Ink.ink, ink: Ink.paper, dim: RGB(0xcdb99a), go: Ink.go, panel: RGB(0x1f1613), pin: RGB(0xf3e6c8), edge: RGB(0x120b09), stay: [Ink.gold, RGB(0xf3e6c8), Ink.marigold, Ink.grass])
+  static let sand = Dress(bg: Ink.paper2, ink: Ink.ink, dim: Ink.soft, go: Ink.go, panel: Ink.paper3, pin: Ink.ink, edge: Ink.ink, stay: [Ink.purple, Ink.cobalt, Ink.teal, Ink.marigold])
+}
+
+extension Font {
+  /// Titles: SF Pro, heaviest weight, narrow, in capitals.
+  static func disp(_ size: CGFloat) -> Font { .system(size: size, weight: .black).width(.compressed) }
+  /// Labels and commands.
+  static func mono(_ size: CGFloat = 11, _ weight: Font.Weight = .medium) -> Font { .system(size: size, weight: weight, design: .monospaced) }
+}
+
+extension Text {
+  /// A small capital label in SF Mono.
+  static func label(_ s: String, _ size: CGFloat = 11) -> Text { Text(s.uppercased()).font(.mono(size)).tracking(size * 0.12) }
 }
 
 extension EnvironmentValues {
-  @Entry var theme = Theme()
+  @Entry var dress = Dress.paper
   /// False while the window is hidden or Reduce Motion is on.
   @Entry var moving = true
 }
@@ -59,6 +69,8 @@ enum Page: String, CaseIterable, Identifiable {
     case .guardian: "Security"; case .tweaks: "Tweaks"; case .autopilot: "Autopilot"; case .history: "History"
     }
   }
+  /// The name in the sidebar and on the stage.
+  var short: String { self == .ai ? "AI" : name }
   var command: String {
     switch self {
     case .overview: "scan"; case .caches: "gc"; case .projects: "modules"; case .files: "big"; case .map: "map"; case .apps: "apps"
@@ -67,15 +79,45 @@ enum Page: String, CaseIterable, Identifiable {
   }
   var symbol: String {
     switch self {
-    case .overview: "cube"; case .caches: "trash"; case .projects: "folder"; case .files: "doc"; case .map: "circle.hexagongrid"; case .apps: "square.grid.2x2"
+    case .overview: "house"; case .caches: "trash"; case .projects: "folder"; case .files: "doc"; case .map: "square.grid.3x2"; case .apps: "square.grid.2x2"
     case .ai: "sparkle"; case .startup: "power"; case .guardian: "shield"; case .tweaks: "slider.horizontal.3"; case .autopilot: "clock"; case .history: "arrow.uturn.backward"
     }
   }
-  var hue: Double {
+  var dress: Dress {
     switch self {
-    case .overview: 265; case .caches: 25; case .projects: 152; case .files: 205; case .map: 300; case .apps: 250
-    case .ai: 345; case .startup: 52; case .guardian: 180; case .tweaks: 282; case .autopilot: 232; case .history: 110
+    case .startup, .guardian, .tweaks, .autopilot: .dark
+    case .map, .apps, .ai, .history: .sand
+    default: .paper
     }
+  }
+  /// One line on the page card.
+  var quip: String {
+    switch self {
+    case .overview: "Seven cloths. The tomato parts can go."
+    case .caches: "Your tools will happily build these again."
+    case .projects: "node_modules weighs more than your code. Again."
+    case .files: "Big files love to hide in Downloads."
+    case .map: "Bigger patch, more space. Click one to go inside."
+    case .apps: "An app leaves with all its stuff. No crumbs."
+    case .ai: "Models are big. Some are very big."
+    case .startup: "Fewer things starting means a faster login."
+    case .guardian: "Endod only looks until you press fix."
+    case .tweaks: "Hidden settings. Every one can be undone."
+    case .autopilot: "Small jobs that run while you do other things."
+    case .history: "Changed your mind? Most things can go back."
+    }
+  }
+  /// How the page card arrives.
+  var crash: String {
+    switch self {
+    case .overview, .guardian: "slam"; case .caches: "drop"; case .projects: "swing"; case .files, .autopilot: "slide"; case .map, .tweaks: "spin"
+    case .apps, .history: "launch"; case .ai: "tilt"; case .startup: "swingR"
+    }
+  }
+  /// The hem woven on top of the page card: motif and color.
+  var hem: (Int, RGB) {
+    let all: [(Int, RGB)] = [(0, Ink.marigold), (2, Ink.cobalt), (1, Ink.forest), (0, Ink.teal), (3, Ink.purple), (4, Ink.marigold), (2, Ink.purple), (1, Ink.gold), (0, Ink.gold), (3, Ink.grass), (4, Ink.gold), (2, Ink.teal)]
+    return all[Page.allCases.firstIndex(of: self)!]
   }
   /// The kind of items this page cleans, when it cleans any.
   var section: EndodCore.Section? {
@@ -83,117 +125,118 @@ enum Page: String, CaseIterable, Identifiable {
   }
   static let groups: [(String?, [Page])] = [
     (nil, [.overview]), ("Free up space", [.caches, .projects, .files, .map, .apps]),
-    ("Control this Mac", [.ai, .startup, .guardian, .tweaks]), ("Background", [.autopilot, .history]),
+    ("Control this Mac", [.ai, .startup, .guardian, .tweaks]), ("In the background", [.autopilot, .history]),
   ]
 }
 
-// MARK: - Shared pieces
+// MARK: - Controls
 
-struct Card: ViewModifier {
-  @Environment(\.theme) private var theme
-  var radius: CGFloat = 20
-  func body(content: Content) -> some View {
-    content.background { RoundedRectangle(cornerRadius: radius, style: .continuous).fill(theme.card).shadow(color: theme.shadow, radius: 12, y: 6) }
-  }
-}
-extension View { func card(_ radius: CGFloat = 20) -> some View { modifier(Card(radius: radius)) } }
-
-struct Pill: ButtonStyle {
-  @Environment(\.theme) private var theme
+/// The chunky button: thick outline, a hard shadow, and a bevel at the bottom.
+struct Chunky: ButtonStyle {
   @Environment(\.isEnabled) private var enabled
-  var main = false
-  var big = false
+  var alt = false
+  var small = false
+  var size: CGFloat?
   func makeBody(configuration: Configuration) -> some View {
-    configuration.label
-      .font(.system(size: big ? 15 : 13, weight: .semibold)).lineLimit(1)
-      .padding(.horizontal, big ? 24 : 14).frame(height: big ? 48 : 32)
-      .foregroundStyle(main ? theme.paper : theme.ink)
-      .background {
-        // Big buttons can sit on gold or on a card of their own color, so they carry an outline.
-        if big && !main { Capsule().fill(theme.card).shadow(color: .black.opacity(0.18), radius: 8, y: 4).overlay { Capsule().strokeBorder(theme.ink.opacity(0.16)) } }
-        else { Capsule().fill(main ? theme.ink : theme.up) }
-      }
-      .opacity(enabled ? 1 : 0.45)
-      .scaleEffect(configuration.isPressed ? 0.95 : 1)
-      .animation(.bouncy, value: configuration.isPressed)
-      .contentShape(.capsule).pointer(enabled ? .hand : .arrow)
+    let down = configuration.isPressed && enabled
+    let face = !enabled ? Ink.paper2 : alt ? Ink.paper3 : Ink.go, bevel = !enabled ? Ink.desk : alt ? Ink.paper2 : Ink.go2
+    configuration.label.font(.disp(size ?? (small ? 21 : 27))).lineLimit(1).minimumScaleFactor(0.6)
+      .foregroundStyle(enabled ? Ink.ink.color : Ink.soft.color)
+      .padding(.horizontal, alt ? 18 : 12).frame(maxWidth: alt ? nil : .infinity).frame(height: small ? 46 : 56)
+      .background(alignment: .bottom) { ZStack(alignment: .bottom) { face.color; bevel.color.frame(height: down ? 3 : 6) } }
+      .overlay { Rectangle().strokeBorder(Ink.ink.color, lineWidth: 3) }
+      .background { Ink.ink.color.offset(x: down ? 1 : 3, y: down ? 1 : 3) }
+      .offset(x: down ? 2 : 0, y: down ? 2 : 0)
+      .contentShape(.rect).pointer(enabled ? .hand : .arrow)
   }
 }
 
-struct Round: ButtonStyle {
-  @Environment(\.theme) private var theme
-  @State private var over = false
+/// A small outlined button inside a row.
+struct Put: ButtonStyle {
   func makeBody(configuration: Configuration) -> some View {
-    configuration.label.font(.system(size: 13, weight: .medium)).frame(width: 32, height: 32)
-      .background(over ? theme.up : .clear, in: .rect(cornerRadius: 10, style: .continuous))
-      .scaleEffect(configuration.isPressed ? 0.88 : 1).animation(.bouncy, value: configuration.isPressed)
-      .contentShape(.rect).pointer(.hand).onHover { over = $0 }
+    let down = configuration.isPressed
+    configuration.label.font(.system(size: 12.5, weight: .bold)).foregroundStyle(Ink.ink.color).padding(.horizontal, 11).frame(height: 30)
+      .background(Ink.paper3.color).overlay { Rectangle().strokeBorder(Ink.ink.color, lineWidth: 3) }
+      .background { if !down { Ink.ink.color.offset(x: 2, y: 2) } }
+      .offset(x: down ? 2 : 0, y: down ? 2 : 0).contentShape(.rect).pointer(.hand)
   }
 }
 
-struct Check: View {
-  @Environment(\.theme) private var theme
+/// A square check box. Tomato when the thing goes.
+struct Box: View {
   let on: Bool
   var mixed = false
   var off = false
+  var side: CGFloat = 20
   var body: some View {
-    RoundedRectangle(cornerRadius: 5.5, style: .continuous)
-      .fill(on || mixed ? theme.accent : theme.well)
-      .overlay { RoundedRectangle(cornerRadius: 5.5, style: .continuous).strokeBorder(on || mixed ? .clear : theme.dim.opacity(0.45)) }
-      .overlay {
-        Image(systemName: mixed ? "minus" : "checkmark").font(.system(size: 9.5, weight: .heavy)).foregroundStyle(theme.dark ? .black : .white)
-          .scaleEffect(on || mixed ? 1 : 0.2).opacity(on || mixed ? 1 : 0)
-      }
-      .frame(width: 17, height: 17).opacity(off ? 0.35 : 1).animation(.bouncy, value: on)
+    ZStack(alignment: .bottom) {
+      (on || mixed ? Ink.go : Ink.paper2).color
+      if on || mixed { Ink.go2.color.frame(height: 4) }
+      if mixed { Ink.ink.color.frame(width: side * 0.45, height: 3).frame(maxHeight: .infinity) }
+    }
+    .frame(width: side, height: side).overlay { Rectangle().strokeBorder(Ink.ink.color, lineWidth: 3) }
+    .opacity(off ? 0.35 : 1).animation(.easeOut(duration: 0.12), value: on)
   }
 }
 
-struct Switch: ToggleStyle {
-  @Environment(\.theme) private var theme
+/// A switch with a diamond that rolls over.
+struct Sw: ToggleStyle {
   func makeBody(configuration: Configuration) -> some View {
+    let on = configuration.isOn
     Button { configuration.isOn.toggle() } label: {
-      Capsule().fill(configuration.isOn ? theme.accent : theme.dim.opacity(0.35)).frame(width: 42, height: 25)
-        .overlay(alignment: configuration.isOn ? .trailing : .leading) {
-          Circle().fill(.white).shadow(color: .black.opacity(0.25), radius: 2, y: 1).padding(3)
-        }
-        .animation(.bouncy, value: configuration.isOn)
+      ZStack(alignment: .leading) {
+        (on ? Ink.forest : Ink.paper2).color
+        Rectangle().fill(on ? Ink.paper3.color : Ink.ink.color).frame(width: 11, height: 11).rotationEffect(.degrees(on ? 225 : 45)).offset(x: on ? 28 - 3 : 5 - 3)
+      }
+      .frame(width: 50, height: 27).overlay { Rectangle().strokeBorder(Ink.ink.color, lineWidth: 3) }
+      .animation(.spring(response: 0.32, dampingFraction: 0.55), value: on)
     }
-    .buttonStyle(Plain()).accessibilityAddTraits(.isToggle).accessibilityValue(configuration.isOn ? "On" : "Off")
+    .buttonStyle(Plain()).accessibilityAddTraits(.isToggle).accessibilityValue(on ? "On" : "Off")
   }
 }
 
-/// The endod berry from above, with a soap bubble rising.
-struct Berry: View {
-  @Environment(\.moving) private var moving
-  @State private var up = false
+/// A row of tabs with thick dividers.
+struct Tabs: View {
+  let options: [(id: String, name: String)]
+  let current: String
+  var sort: (String, () -> Void)?
+  let pick: (String) -> Void
   var body: some View {
-    GeometryReader { g in
-      let s = g.size.width / 32
-      ZStack {
-        ForEach(0..<6) { i in
-          let a = Double(i) * 1.2566
-          Circle().frame(width: 14 * s, height: 14 * s)
-            .position(x: (i == 5 ? 16 : 16 + 7.2 * sin(a)) * s, y: (i == 5 ? 17 : 17 - 7.2 * cos(a)) * s)
-        }
-        .foregroundStyle(LinearGradient(colors: [Color(.sRGB, red: 0.94, green: 0.27, blue: 0.49), Color(.sRGB, red: 0.55, green: 0.08, blue: 0.32)], startPoint: .topLeading, endPoint: .bottomTrailing))
-        Path { p in
-          for i in 0..<5 {
-            let a = Double(i) * 1.2566
-            p.move(to: CGPoint(x: 16 * s, y: 17 * s)); p.addLine(to: CGPoint(x: (16 + 3.8 * sin(a)) * s, y: (17 - 3.8 * cos(a)) * s))
-          }
-        }.stroke(Color(.sRGB, red: 0.36, green: 0.04, blue: 0.21), style: StrokeStyle(lineWidth: 1.5 * s, lineCap: .round))
-        Circle().stroke(Color(.sRGB, red: 0.94, green: 0.27, blue: 0.49), lineWidth: 1.3 * s).frame(width: 6 * s, height: 6 * s)
-          .position(x: 26 * s, y: 6 * s).offset(y: up ? -8 * s : 0).scaleEffect(up ? 1.2 : 1, anchor: .topTrailing).opacity(up ? 0 : 1)
+    HStack(spacing: 0) {
+      ForEach(Array(options.enumerated()), id: \.element.id) { n, o in
+        if n > 0 { Ink.ink.color.frame(width: 3) }
+        Button { Sound.blip(620, 0.03); pick(o.id) } label: {
+          Text.label(o.name, 10).lineLimit(1).minimumScaleFactor(0.7).padding(.horizontal, 4).frame(maxWidth: .infinity).frame(height: 32)
+            .foregroundStyle(o.id == current ? Ink.paper.color : Ink.ink.color).background(o.id == current ? Ink.ink.color : .clear).contentShape(.rect)
+        }.buttonStyle(Plain()).accessibilityAddTraits(o.id == current ? .isSelected : [])
+      }
+      if let sort {
+        Ink.ink.color.frame(width: 3)
+        Button(action: sort.1) { Text.label(sort.0, 10).lineLimit(1).padding(.horizontal, 9).frame(height: 32).background(Ink.paper2.color).contentShape(.rect) }.buttonStyle(Plain())
       }
     }
-    .task(id: moving) {
-      while moving && !Task.isCancelled {
-        try? await Task.sleep(for: .seconds(4))
-        withAnimation(.easeOut(duration: 1.1)) { up = true }
-        try? await Task.sleep(for: .seconds(1.2))
-        up = false
-      }
-    }
-    .accessibilityHidden(true)
+    .frame(height: 38).foregroundStyle(Ink.ink.color).overlay { Rectangle().strokeBorder(Ink.ink.color, lineWidth: 3) }
   }
+}
+
+/// A strip of woven band, for the tops of cards and dialogs.
+struct Hem: View {
+  let kind: Int
+  let color: RGB
+  var height: CGFloat = 22
+  var body: some View {
+    Canvas { c, s in
+      c.withCGContext { g in Weave.band(g, y: 0, h: Double(s.height), k: kind, col: color, goes: false, w: Double(s.width)) }
+    }
+    .frame(height: height).overlay(alignment: .bottom) { Ink.ink.color.frame(height: 3) }.accessibilityHidden(true)
+  }
+}
+
+/// A dashed line between rows.
+struct Dashes: View {
+  var color = Ink.desk
+  var body: some View {
+    Line().stroke(color.color, style: StrokeStyle(lineWidth: 2, dash: [5, 3])).frame(height: 2)
+  }
+  struct Line: Shape { func path(in r: CGRect) -> Path { Path { $0.move(to: CGPoint(x: 0, y: r.midY)); $0.addLine(to: CGPoint(x: r.maxX, y: r.midY)) } } }
 }

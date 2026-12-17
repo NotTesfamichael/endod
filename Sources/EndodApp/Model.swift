@@ -85,8 +85,6 @@ import SwiftUI
   var busy: String?
   var active = true
 
-  let sea = Sea()
-  let soap = Soap()
   private var engine: Engine?
   private var stopCleaning = false
   private var mapCache: (String, [Dir], [Item])?
@@ -168,7 +166,7 @@ import SwiftUI
   /// With several things selected, the details describe the whole selection.
   func summarize() {
     let many = picked.count > 1
-    if many, page != .map { withAnimation(.smoothly) { info = .selection } } else if info == .selection { withAnimation(.smoothly) { info = nil } }
+    if !many, info == .selection { withAnimation(.smoothly) { info = nil } }
   }
   func say(_ text: String, button: String? = nil, action: (() -> Void)? = nil) {
     let toast = Toast(text: text, button: button, action: action)
@@ -416,19 +414,6 @@ import SwiftUI
   func open(_ pane: String) { NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:" + pane)!) }
   func copy(_ text: String) { NSPasteboard.general.clearContents(); NSPasteboard.general.setString(text, forType: .string); say("Copied.") }
 
-  func facts(_ page: Page) -> Facts {
-    switch page {
-    case .caches, .overview: let all = items(.caches).filter(\.selectable); return Facts(share: all.isEmpty ? 0.25 : Double(bytes(all.filter { selected.contains($0.id) })) / Double(max(1, bytes(all))))
-    case .projects, .files: let all = items(page.section!).filter(\.selectable); return Facts(share: Double(bytes(all.filter { selected.contains($0.id) })) / Double(max(1, bytes(all))))
-    case .apps: return Facts(on: items(.apps).map { $0.months < 9 })
-    case .ai: return Facts(share: 1 - Double(aiOff.count) / Double(max(1, Intelligence.features.count)))
-    case .startup: return Facts(on: groups.map(\.enabled))
-    case .guardian: return Facts(on: checks.map { $0.good != false })
-    case .tweaks: return Facts(share: Double(tweaksOn.count) / Double(Tweaks.all.count))
-    case .autopilot: return Facts(share: jobsOn.isEmpty ? 0 : 1)
-    default: return Facts()
-    }
-  }
 }
 
 extension EndodCore.Method {
