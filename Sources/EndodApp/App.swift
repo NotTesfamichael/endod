@@ -81,7 +81,8 @@ struct Root: View {
       if let w = note.object as? NSWindow, w.identifier?.rawValue.contains("main") == true { visible = w.occlusionState.contains(.visible) }
     }
     .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in front = true; model.refresh() }
-    .onReceive(NotificationCenter.default.publisher(for: NSApplication.didResignActiveNotification)) { _ in front = model.phase == .scanning }
+    .onReceive(NotificationCenter.default.publisher(for: NSApplication.didResignActiveNotification)) { _ in front = model.phase == .scanning || model.sheet == .cleaning }
+    .onChange(of: model.sheet) { old, _ in if old == .cleaning { front = NSApp.isActive } }
     .onChange(of: model.phase) { _, new in
       if new == .done { Task { try? await Task.sleep(for: .seconds(4)); front = NSApp.isActive } }
     }
@@ -227,7 +228,7 @@ struct SheetView: View {
   var body: some View {
     ZStack {
       Color.black.opacity(0.42).ignoresSafeArea().onTapGesture { if case .cleaning = model.sheet {} else { close() } }
-      VStack(alignment: .leading, spacing: 14) { content }.padding(24).frame(width: 540).background(theme.card, in: .rect(cornerRadius: 26, style: .continuous)).shadow(color: .black.opacity(0.35), radius: 40, y: 20)
+      VStack(alignment: .leading, spacing: 14) { content }.padding(24).frame(width: 540).background { RoundedRectangle(cornerRadius: 26, style: .continuous).fill(theme.card).shadow(color: .black.opacity(0.35), radius: 40, y: 20) }
     }.transition(.opacity)
   }
   private func close() { withAnimation(.smoothly) { model.sheet = nil } }
@@ -256,10 +257,7 @@ struct SheetView: View {
         }
       }
       HStack { Spacer(); Button("Keep everything") { close() }.buttonStyle(Pill()); Button(model.dry ? "Run preview" : trash.isEmpty ? "Delete" : gone == 0 ? "Move to Trash" : "Clean") { model.clean(items) }.buttonStyle(Pill(main: true)) }
-    case .cleaning(let name, let left):
-      title(model.dry ? "Checking" : "Cleaning", name)
-      Tank(left: left).frame(height: 170).background(theme.well).clipShape(.rect(cornerRadius: 18, style: .continuous))
-      HStack { Spacer(); Button("Stop after this item") { model.stopAfterThis() }.buttonStyle(Pill()) }
+    case .cleaning: if let job = model.job { Progress(job: job) }
     case .receipt(let r):
       let skipped = r.lines.filter { !$0.outcome.good }
       title(r.title, r.dry ? "This was a preview, so nothing changed. To clean for real, turn off Dry run at the bottom of the window."
@@ -277,6 +275,62 @@ struct SheetView: View {
       }
     case nil: EmptyView()
     }
+  }
+}
+
+/// What is being cleaned right now, what is done, and what is next.
+struct Progress: View {
+  @Environment(Model.self) private var model
+  @Environment(\.theme) private var theme
+  let job: Model.Job
+  var body: some View {
+    let now = job.lines.count, freed = job.finished + job.live
+    VStack(alignment: .leading, spacing: 14) {
+      HStack(alignment: .firstTextBaseline) {
+        Text(model.dry ? "Checking" : "Cleaning").font(.system(size: 20, weight: .semibold))
+        Spacer()
+        TimelineView(.periodic(from: job.start, by: 1)) { t in Text(clock(t.date.timeIntervalSince(job.start))).foregroundStyle(theme.dim).monospacedDigit() }
+      }
+      HStack(alignment: .firstTextBaseline, spacing: 6) {
+        Text(size(freed)).font(.system(size: 34, weight: .bold)).tracking(-1).contentTransition(.numericText())
+        Text("of \(size(job.total)) \(model.dry ? "checked" : job.items.allSatisfy { $0.method == .trash } ? "moved" : "cleaned")").foregroundStyle(theme.dim)
+        Spacer()
+        Text("\(Int(job.share * 100))%").font(.system(size: 17, weight: .semibold)).contentTransition(.numericText())
+      }.monospacedDigit().animation(.smoothly, value: freed)
+      Tank(left: 1 - job.share).frame(height: 76).background(theme.well).clipShape(.rect(cornerRadius: 16, style: .continuous))
+      ScrollViewReader { reader in
+        ScrollView {
+          VStack(spacing: 0) { ForEach(Array(job.items.enumerated()), id: \.element.id) { i, item in row(i, item, now).id(i); if i < job.items.count - 1 { theme.line.frame(height: 1) } } }.padding(.horizontal, 14)
+        }
+        .frame(height: min(264, CGFloat(job.items.count) * 44)).background(theme.well, in: .rect(cornerRadius: 15, style: .continuous))
+        .onChange(of: now) { _, n in withAnimation(.smoothly) { reader.scrollTo(min(n, job.items.count - 1), anchor: .center) } }
+      }
+      HStack {
+        Text("\(now) of \(job.items.count) done").foregroundStyle(theme.dim).monospacedDigit()
+        Spacer()
+        Button(job.stopping ? "Stopping after this item" : "Stop after this item") { model.stopAfterThis() }.buttonStyle(Pill()).disabled(job.stopping)
+      }
+    }.accessibilityElement(children: .contain)
+  }
+  private func clock(_ s: TimeInterval) -> String { String(format: "%d:%02d", max(0, Int(s)) / 60, max(0, Int(s)) % 60) }
+  private func row(_ i: Int, _ item: Item, _ now: Int) -> some View {
+    let line = i < now ? job.lines[i] : nil
+    return HStack(spacing: 11) {
+      ZStack {
+        if let line { Image(systemName: line.outcome.good ? "checkmark.circle.fill" : "minus.circle.fill").foregroundStyle(line.outcome.good ? theme.accent : theme.warn) }
+        else if i == now { ProgressView().controlSize(.small) }
+        else { Circle().strokeBorder(theme.ink.opacity(0.22), lineWidth: 1.5).frame(width: 14, height: 14) }
+      }.frame(width: 18)
+      VStack(alignment: .leading, spacing: 1) {
+        Text(item.name).fontWeight(i == now ? .semibold : .medium).lineLimit(1).truncationMode(.middle)
+        if i <= now { Text(line?.outcome.text ?? job.step).font(.system(size: 11)).foregroundStyle(line?.outcome.good == false ? theme.warn : theme.dim).lineLimit(1).truncationMode(.middle) }
+      }
+      Spacer(minLength: 8)
+      if i == now && !model.dry {
+        TimelineView(.periodic(from: job.itemStart, by: 1)) { t in Text("\(max(0, Int(t.date.timeIntervalSince(job.itemStart)))) s").font(.system(size: 11)).foregroundStyle(theme.dim).monospacedDigit() }
+      }
+      Text(size(line.map { $0.outcome.good ? $0.bytes : 0 } ?? item.bytes)).fontWeight(.semibold).monospacedDigit()
+    }.frame(height: 43).opacity(i > now ? 0.6 : 1)
   }
 }
 
@@ -306,7 +360,7 @@ struct Search: View {
           }
           if hits.isEmpty { Text("Nothing found").foregroundStyle(theme.dim).padding(20) }
         }.padding(8)
-      }.frame(width: 560).background(theme.card, in: .rect(cornerRadius: 20, style: .continuous)).shadow(color: .black.opacity(0.35), radius: 40, y: 20).padding(.top, 110)
+      }.frame(width: 560).background(theme.card, in: .rect(cornerRadius: 20, style: .continuous)).compositingGroup().shadow(color: .black.opacity(0.35), radius: 40, y: 20).padding(.top, 110)
     }.onAppear { focus = true }
   }
   private func pick(_ h: Hit) { model.searching = false; h.go() }

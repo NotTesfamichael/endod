@@ -115,18 +115,18 @@ enum Remover {
   struct Outcome { var bytes: Int64 = 0; var files = 0; var failed = 0; var firstError = "" }
 
   /// Deletes everything inside a folder and keeps the folder. `keep` can spare a file.
-  static func empty(_ path: String, keep: ((stat) -> Bool)? = nil) throws -> Outcome {
+  static func empty(_ path: String, keep: ((stat) -> Bool)? = nil, live: (Int64) -> Void = { _ in }) throws -> Outcome {
     let fd = open(path, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)
     guard fd >= 0 else { throw Problem("macOS won't let Endod open \(path.tilde): \(String(cString: strerror(errno))).") }
     defer { close(fd) }
     var info = stat()
     fstat(fd, &info)
     var out = Outcome()
-    clear(fd, device: info.st_dev, keep: keep, &out)
+    clear(fd, device: info.st_dev, keep: keep, live: live, &out)
     return out
   }
 
-  private static func clear(_ fd: Int32, device: dev_t, keep: ((stat) -> Bool)?, _ out: inout Outcome) {
+  private static func clear(_ fd: Int32, device: dev_t, keep: ((stat) -> Bool)?, live: (Int64) -> Void, _ out: inout Outcome) {
     let copy = openat(fd, ".", O_RDONLY | O_DIRECTORY | O_CLOEXEC)
     guard copy >= 0, let dir = fdopendir(copy) else { fail(&out); return }
     var names: [String] = []
@@ -145,7 +145,7 @@ enum Remover {
         guard child >= 0 else { fail(&out); continue }
         // Some tools store folders as read-only. They belong to this user, so allow deleting inside.
         if info.st_mode & S_IWUSR == 0 { fchmod(child, info.st_mode & 0o7777 | S_IRWXU) }
-        clear(child, device: device, keep: keep, &out)
+        clear(child, device: device, keep: keep, live: live, &out)
         close(child)
         if unlinkat(fd, name, AT_REMOVEDIR) != 0, keep == nil, errno != ENOENT { fail(&out) }
       } else {
@@ -153,6 +153,7 @@ enum Remover {
         if unlinkat(fd, name, 0) == 0 {
           out.files += 1
           if info.st_nlink <= 1 { out.bytes += Int64(info.st_blocks) * 512 }
+          if out.files % 400 == 0 { live(out.bytes) }
         } else if errno != ENOENT { fail(&out) }
       }
     }

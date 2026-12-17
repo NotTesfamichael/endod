@@ -552,8 +552,8 @@ struct MapPage: View {
     VStack(alignment: .leading, spacing: 10) {
       crumbs(entries.reduce(0) { $0 + $1.bytes })
       if model.findings == nil { NeedsScan(); Spacer() } else {
-        HStack(spacing: 12) {
-          ScrollView { Rows(data: entries) {} row: { row($0) } }.frame(width: 270)
+        HStack(alignment: .top, spacing: 12) {
+          ScrollView { Rows(data: entries) {} row: { row($0) }.padding(.bottom, 14) }.scrollClipDisabled().frame(minWidth: 250, maxWidth: .infinity)
           GeometryReader { g in
             ZStack {
               ForEach(pack(Array(entries.prefix(40)), g.size), id: \.entry.id) { p in
@@ -561,7 +561,7 @@ struct MapPage: View {
                   .onTapGesture { tap(p.entry) }.transition(.scale(scale: 0.3).combined(with: .opacity))
               }
             }.animation(.smoothly, value: g.size.width).animation(.smoothly, value: model.mapPath)
-          }.card().clipShape(.rect(cornerRadius: 20))
+          }.frame(minWidth: 180, maxWidth: .infinity, maxHeight: 460).card()
         }
       }
     }.padding(EdgeInsets(top: 2, leading: 10, bottom: 14, trailing: 18))
@@ -572,7 +572,10 @@ struct MapPage: View {
   }
   private func row(_ e: Entry) -> some View {
     Group {
-      if let item = e.item { ItemRow(item: { var i = item; i.detail = ""; return i }()) } else {
+      if let item = e.item {
+        // The name gets its own line here, because the list shares the page with the bubbles.
+        ItemRow(item: { var i = item; i.detail = item.locked ?? item.tag; i.tag = ""; return i }(), showTag: false)
+      } else {
         Button { tap(e) } label: {
           HStack(spacing: 12) {
             Image(systemName: "folder").foregroundStyle(theme.accent).frame(width: 17)

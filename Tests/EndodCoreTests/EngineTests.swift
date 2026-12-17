@@ -117,6 +117,15 @@ final class Fake {
     #expect(other.exists("precious"))
     #expect(f.history.entries().count == 1)
   }
+  @Test func reportsWhatItIsDoing() {
+    final class Seen: @unchecked Sendable { var steps: [String] = []; var bytes: Int64 = 0 }
+    let f = Fake(), seen = Seen()
+    for i in 0..<900 { f.file("c/\(i)", 5000) }
+    var done: [String] = []
+    let r = f.cleaner(dry: false).run([f.cache("c")], live: { seen.steps.append($0.step); seen.bytes = max(seen.bytes, $0.bytes) }, done: { done.append($0.id) })
+    #expect(seen.steps.first == "Checking that nothing is using it" && seen.steps.last == "Deleting files")
+    #expect(seen.bytes > 0 && seen.bytes <= r.deleted && done == r.lines.map(\.id))
+  }
   @Test func lockedItemsAreSkipped() {
     let f = Fake(); f.file("c/a")
     var item = f.cache("c"); item.locked = "Locked"

@@ -11,6 +11,9 @@ public struct Receipt: Sendable {
     public let bytes: Int64
     public let outcome: Outcome
     public let trashed: Bool
+    public init(id: String, name: String, bytes: Int64, outcome: Outcome, trashed: Bool) {
+      self.id = id; self.name = name; self.bytes = bytes; self.outcome = outcome; self.trashed = trashed
+    }
   }
   public var lines: [Line] = []
   public var dry = false
@@ -28,6 +31,13 @@ public struct Receipt: Sendable {
   }
 }
 
+/// What is happening to one item right now.
+public struct Live: Sendable {
+  public let step: String
+  /// Freed so far. While another tool does the work this is the change in free space, so it's an estimate.
+  public let bytes: Int64
+}
+
 /// Removes items. This is the only place that does.
 public struct Cleaner {
   public var dry = true
@@ -35,7 +45,7 @@ public struct Cleaner {
   public var base = home
   public init(dry: Bool = true) { self.dry = dry }
 
-  public func run(_ items: [Item], stop: () -> Bool = { false }, progress: (Item, Int) -> Void = { _, _ in }) -> Receipt {
+  public func run(_ items: [Item], stop: () -> Bool = { false }, progress: (Item, Int) -> Void = { _, _ in }, live: @escaping @Sendable (Live) -> Void = { _ in }, done: (Receipt.Line) -> Void = { _ in }) -> Receipt {
     var receipt = Receipt()
     receipt.dry = dry
     if !dry, (try? history.ready()) == nil {
@@ -46,16 +56,18 @@ public struct Cleaner {
     for (i, item) in items.enumerated() {
       if stop() { break }
       progress(item, i)
-      let (bytes, outcome) = one(item)
+      let (bytes, outcome) = one(item, live)
       receipt.lines.append(.init(id: item.id, name: item.name, bytes: bytes, outcome: outcome, trashed: item.method == .trash))
+      done(receipt.lines.last!)
     }
     receipt.gained = max(0, Disk.free() - before)
     return receipt
   }
 
-  private func one(_ item: Item) -> (Int64, Receipt.Outcome) {
+  private func one(_ item: Item, _ live: @escaping @Sendable (Live) -> Void) -> (Int64, Receipt.Outcome) {
     if let label = item.locked { return (0, .skipped(label)) }
     if let app = Safety.running(item.apps) { return (0, .skipped("\(app) is open")) }
+    live(Live(step: "Checking that nothing is using it", bytes: 0))
     do {
       let contents = item.method != .trash
       for path in item.paths { try Safety.check(path, roots: item.roots, contents: contents, base: base) }
@@ -63,11 +75,11 @@ public struct Cleaner {
         return (0, .skipped("\(app) is using it"))
       }
       if dry { return (item.bytes, .done(item.method == .trash ? "Would go to the Trash" : "Would be deleted")) }
-      return try act(item)
+      return try act(item, live)
     } catch { return (0, .failed(error.localizedDescription)) }
   }
 
-  private func act(_ item: Item) throws -> (Int64, Receipt.Outcome) {
+  private func act(_ item: Item, _ live: @escaping @Sendable (Live) -> Void) throws -> (Int64, Receipt.Outcome) {
     var entry = History.Entry(kind: .cleaned, title: item.name, detail: "", subject: item.id, commands: item.command)
     var bytes: Int64 = 0
     var note = "Deleted"
@@ -75,8 +87,10 @@ public struct Cleaner {
     case .delete, .emptyTrash, .oldLogs:
       let limit = Int(Date().timeIntervalSince1970) - 7 * 86400
       var failed = 0, reason = ""
+      live(Live(step: "Deleting files", bytes: 0))
       for path in item.paths {
-        let out = try Remover.empty(path, keep: item.method == .oldLogs ? { $0.st_mtimespec.tv_sec >= limit } : nil)
+        let earlier = bytes
+        let out = try Remover.empty(path, keep: item.method == .oldLogs ? { $0.st_mtimespec.tv_sec >= limit } : nil) { live(Live(step: "Deleting files", bytes: earlier + $0)) }
         bytes += out.bytes; failed += out.failed
         if reason.isEmpty { reason = out.firstError }
       }
@@ -87,17 +101,26 @@ public struct Cleaner {
     case .tool(let tool, let arguments):
       guard let program = Shell.find(tool) else { throw Problem("\(tool) isn't installed any more.") }
       let before = measure(item.paths)
+      let step = "Running " + ([tool.fileName] + arguments).joined(separator: " "), free = Disk.free(), most = item.bytes
+      live(Live(step: step, bytes: 0))
+      let timer = DispatchSource.makeTimerSource(queue: .global())
+      timer.schedule(deadline: .now() + 0.3, repeating: 0.3)
+      timer.setEventHandler { live(Live(step: step, bytes: min(most, max(0, Disk.free() - free)))) }
+      timer.resume()
       let answer = Shell.run(program, arguments, limit: 900)
+      timer.cancel()
       bytes = max(0, before - measure(item.paths))
       if !answer.ok { throw Problem("\(tool) stopped: \(answer.output.split(separator: "\n").last.map(String.init) ?? "no message")") }
       note = bytes > 0 ? "Cleaned by \(tool)" : "\(tool) found nothing to remove"
     case .snapshots:
+      live(Live(step: "Deleting snapshots", bytes: 0))
       let before = Disk.free()
       var failed = 0
       for date in Caches.snapshotDates() where !Shell.run("/usr/bin/tmutil", ["deletelocalsnapshots", date], limit: 120).ok { failed += 1 }
       if failed > 0 { throw Problem("macOS kept \(plural(failed, "snapshot")).") }
       bytes = max(0, Disk.free() - before)
     case .trash:
+      live(Live(step: item.needsPassword ? "Waiting for your password, then moving to the Trash" : "Moving to the Trash", bytes: 0))
       entry.kind = .trashed
       bytes = item.bytes
       note = "Moved to the Trash"

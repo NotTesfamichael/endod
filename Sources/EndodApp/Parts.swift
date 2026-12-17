@@ -58,6 +58,7 @@ struct ItemRow: View {
   @Environment(Model.self) private var model
   @Environment(\.theme) private var theme
   let item: Item
+  var showTag = true
   @State private var over = false
   var body: some View {
     let open = model.info == .item(item.id), on = model.selected.contains(item.id)
@@ -70,11 +71,10 @@ struct ItemRow: View {
         if !item.detail.isEmpty { Text(item.detail).font(.system(size: 11)).foregroundStyle(theme.dim).lineLimit(1).truncationMode(.middle) }
       }
       Spacer(minLength: 8)
-      Text(item.locked ?? item.tag).font(.system(size: 12)).foregroundStyle(item.caution || item.locked == "Needs access" || item.locked == "No lockfile" ? theme.warn : theme.dim).lineLimit(1).layoutPriority(1)
-      Text(item.tag == "Size unknown" ? "?" : size(item.bytes)).font(.system(size: 13, weight: .semibold)).monospacedDigit().frame(minWidth: 58, alignment: .trailing)
+      if showTag { Text(item.locked ?? item.tag).font(.system(size: 12)).foregroundStyle(item.caution || item.locked == "Needs access" || item.locked == "No lockfile" ? theme.warn : theme.dim).lineLimit(1).layoutPriority(1) }
+      Text(item.tag == "Size unknown" ? "?" : size(item.bytes)).font(.system(size: 13, weight: .semibold)).monospacedDigit().fixedSize().frame(minWidth: 58, alignment: .trailing)
       Image(systemName: "chevron.right").font(.system(size: 10, weight: .semibold)).foregroundStyle(theme.dim).offset(x: over ? 2 : 0)
     }
-    .opacity(item.selectable ? 1 : 0.72)
     .padding(.horizontal, 14).frame(height: item.detail.isEmpty ? 38 : 48)
     .background(open ? theme.accent.opacity(0.13) : over ? theme.well.opacity(0.7) : .clear)
     .contentShape(.rect).onTapGesture { model.show(.item(item.id)) }

@@ -4,7 +4,7 @@ import SwiftUI
 
 @MainActor @Observable final class Model {
   enum Phase { case idle, scanning, done }
-  enum Sheet: Equatable { case review([Item]), cleaning(String, Double), receipt(Receipt)
+  enum Sheet: Equatable { case review([Item]), cleaning, receipt(Receipt)
     static func == (a: Sheet, b: Sheet) -> Bool {
       switch (a, b) {
       case (.review(let x), .review(let y)): x.map(\.id) == y.map(\.id)
@@ -25,10 +25,34 @@ import SwiftUI
   var sheet: Sheet?
   var toast: Toast?
   var searching = false
+  /// Everything the cleaning window shows.
+  struct Job {
+    var items: [Item]
+    var lines: [Receipt.Line] = []
+    var step = "Starting"
+    var live: Int64 = 0
+    var stopping = false
+    let start = Date()
+    var itemStart = Date()
+    var total: Int64 { items.reduce(0) { $0 + $1.bytes } }
+    var finished: Int64 { lines.filter(\.outcome.good).reduce(0) { $0 + $1.bytes } }
+    /// From 0 to 1. Skipped items count as dealt with, so the bar always reaches the end.
+    var share: Double {
+      let past = items.prefix(lines.count).reduce(0) { $0 + $1.bytes }
+      return min(1, (Double(past + live) / Double(max(1, total))) * 0.9 + Double(lines.count) / Double(max(1, items.count)) * 0.1)
+    }
+  }
+  var job: Job?
   var progress: (items: Int, bytes: Int64, path: String) = (0, 0, "")
   var free = Disk.free()
   let total = Disk.total()
-  var settings = EndodCore.Settings.load() { didSet { if settings != oldValue { settings.save() } } }
+  var settings = EndodCore.Settings.load() {
+    didSet {
+      #if !SHOTS // Test builds never touch the real settings.
+      if settings != oldValue { settings.save() }
+      #endif
+    }
+  }
 
   // Page choices
   var cacheGroup = "dev"
@@ -190,12 +214,17 @@ import SwiftUI
   }
   func clean(_ items: [Item]) {
     stopCleaning = false
-    let cleaner = Cleaner(dry: dry), total = Double(max(1, items.count))
-    withAnimation(.smoothly) { sheet = .cleaning(items[0].name, 1) }
+    let cleaner = Cleaner(dry: dry)
+    job = Job(items: items)
+    withAnimation(.smoothly) { sheet = .cleaning }
     Task.detached(priority: .userInitiated) {
-      let receipt = cleaner.run(items, stop: { DispatchQueue.main.sync { self.stopCleaning } }) { item, i in
-        Task { @MainActor in if case .cleaning = self.sheet { self.sheet = .cleaning(item.name, 1 - Double(i) / total) } }
+      let receipt = cleaner.run(items, stop: { DispatchQueue.main.sync { self.stopCleaning } }) { _, _ in
+        DispatchQueue.main.async { self.job?.live = 0; self.job?.itemStart = .now }
         if cleaner.dry { Thread.sleep(forTimeInterval: 0.05) }
+      } live: { now in
+        DispatchQueue.main.async { self.job?.step = now.step; self.job?.live = now.bytes }
+      } done: { line in
+        DispatchQueue.main.async { withAnimation(.smoothly) { self.job?.lines.append(line); self.job?.live = 0 } }
       }
       await MainActor.run {
         withAnimation(.smoothly) {
@@ -214,7 +243,7 @@ import SwiftUI
     }
   }
   private var removed = Set<String>()
-  func stopAfterThis() { stopCleaning = true }
+  func stopAfterThis() { stopCleaning = true; job?.stopping = true }
 
   // MARK: - Settings
 
