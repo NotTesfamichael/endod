@@ -32,7 +32,7 @@ Everything here is written for Endod. Don't copy code, text, icons or artwork fr
 7. Autopilot never empties the Trash and only cleans caches the user chose.
 8. Cloud files that aren't downloaded are never downloaded by a scan.
 9. The old value of a setting is saved before it changes. If it can't be saved, nothing changes.
-10. Uninstalling always asks for the password or Touch ID first. Cancelling changes nothing. Apps are asked to quit, never forced.
+10. Uninstalling, and every switch that changes the Mac (tweaks, startup items, the firewall, the AI profile and models, Autopilot jobs, undoing from History), asks for the password or Touch ID first. Cancelling changes nothing. Apps are asked to quit, never forced.
 11. Files that only look related to an app are shown but never selected.
 12. An exact copy is removed only while the copy that stays still exists.
 13. Report only what really happened. Show failures and skipped items, with the reason.

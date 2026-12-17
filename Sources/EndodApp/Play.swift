@@ -55,6 +55,10 @@ struct Spec: Equatable {
   var key: [String] = []
   var a = 0.0, va = 0.0, b = 0.0, vb = 0.0
   var len = 300.0, x = 0.0, c = 6.0
+  /// How many rows are woven so far, and how many plain rows were knitted while the scan was still reading.
+  var knit = 0.0, ghost = 0.0, lastT = 0.0
+  /// Where the shuttle is this frame, if the cloth is being woven.
+  var shuttleAt: CGPoint?
   let name: String
   init(_ name: String) { self.name = name }
 
@@ -90,18 +94,46 @@ struct Spec: Equatable {
   private func colorKey(_ b: Bit, _ d: Dress) -> String { "\(b.spec.sel && !b.spec.ok && !b.spec.sw) \(b.spec.sw && !b.spec.on)" }
 
   /// Draws the cloth hanging from y0 and returns where a thread is being pulled out.
-  func hang(_ g: CGContext, x: Double, w: Double, c: Double, t: Double, y0: Double, k: Double = 0, still: Bool, woven: Double = 1, go: RGB) -> CGPoint? {
+  func hang(_ g: CGContext, x: Double, w: Double, c: Double, t: Double, y0: Double, k: Double = 0, still: Bool, knits: Bool = false, loading: Bool = false, go: RGB) -> CGPoint? {
     va = (va - a * 0.006) * 0.972; a += va; vb = (vb - b * 0.018) * 0.965; b += vb
-    var length = 0.0; for r in rows { length += r.h * c }
+    let dt = min(0.05, max(0, t - lastT)); lastT = t
+    let real = Double(rows.count), plain = Double(Cloth.plain)
+    if !knits || still { knit = real; ghost = loading && !still ? 0 : ghost; if still { ghost = 0 } }
+    else if loading {
+      // The scan is still reading: knit the top, then keep knitting plain rows until the facts arrive.
+      knit = min(plain, real, knit + dt * 24)
+      if knit >= min(plain, real) { ghost = min(70, ghost + dt * (2.8 + Double(name.count % 4) * 0.45)) }
+    } else {
+      knit = min(real, knit + dt * max(24, real / 2.2))
+      if knit >= real { ghost = max(max(0, real - plain), ghost - dt * 40) }
+    }
+    let front = Int((plain + ghost).rounded(.up))
+    let drawn = !knits ? rows.count : loading ? max(Int(min(plain, real)), front) : max(rows.count, front)
+    var length = 0.0; for n in 0..<drawn { length += n < rows.count && Double(n) < max(knit.rounded(.up), plain) ? rows[n].h * c : c }
+    var shuttle: (x: Double, y: Double, right: Bool, from: Double)?
     func sway(_ y: Double) -> Double {
       let u = y / max(80, length)
       return a * pow(u, 1.5) + b * sin(u * 4.2) * u + (still ? 0 : sin(t * 1.15 + k * 0.7 - u * 3.2) * 6 * u * min(1, length / 420))
     }
     var y = 0.0, prev = 0.0, thread: CGPoint?
     let cols = w / c, sx = (Cloth.cols - cols) / 2 * Cloth.unit, total = Double(rows.count), stretch = w / (cols * Cloth.unit)
-    for n in rows.indices {
+    _ = total
+    for n in 0..<drawn {
+      // Rows the shuttle hasn't reached yet are plain undyed weave.
+      if n >= rows.count || (knits && Double(n) >= knit.rounded(.up) && Double(n) >= plain) {
+        let dx = sway(y), yy = y0 + y, xx = x + dx, front = plain + ghost
+        let u = loading && Double(n) + 1 > front ? cl(front - Double(n)) : 1
+        if u <= 0 { continue }
+        let right = n % 2 == 1
+        g.setFillColor(red: 1, green: 1, blue: 1, alpha: 1)
+        g.rect(right ? xx + w * (1 - u) : xx, yy, w * u, c + 0.5, n % 2 == 0 ? RGB(0xebddb9) : RGB(0xe4d3ab))
+        if u < 1 { shuttle = (right ? xx + w * (1 - u) : xx + w * u, yy + c / 2, right, right ? xx + w : xx) }
+        y += c; prev = dx
+        continue
+      }
       let r = rows[n], b = r.bit, p = b?.g ?? 0, L = Double((b.map { bands[$0.id]?.rows ?? 0 } ?? 0) + 1)
-      let kk = min(cl(L * (1 - p) - Double(b == nil ? 0 : r.n)), cl(woven * (total + 6) - Double(n)))
+      let kk = min(cl(L * (1 - p) - Double(b == nil ? 0 : r.n)), cl(knit - Double(n)))
+      let right = p == 0 && n % 2 == 1
       let want: Double = b != nil && p >= 1 ? 0 : 1
       rows[n].h += (want - r.h) * 0.16
       let h = rows[n].h * c
@@ -110,7 +142,7 @@ struct Spec: Equatable {
       if kk > 0 {
         g.saveGState()
         g.setAlpha(b.map { max(0.3, $0.al) } ?? 1)
-        g.clip(to: CGRect(x: xx, y: yy, width: w * kk, height: h + 0.5))
+        g.clip(to: CGRect(x: right ? xx + w * (1 - kk) : xx, y: yy, width: w * kk, height: h + 0.5))
         let dest = CGRect(x: xx - sx * stretch, y: yy, width: Cloth.cols * Cloth.unit * stretch, height: h + 0.5)
         if let b, let band = bands[b.id], r.n < band.rows {
           draw(g, band.old, row: r.n, dest)
@@ -123,6 +155,7 @@ struct Spec: Equatable {
         g.restoreGState()
       }
       if p > 0 && kk > 0 && kk < 1 { thread = CGPoint(x: xx + w * kk, y: yy + h / 2) }
+      else if p == 0 && kk > 0 && kk < 1 { shuttle = (right ? xx + w * (1 - kk) : xx + w * kk, yy + h / 2, right, right ? xx + w : xx) }
       let slope = (dx - prev) / max(0.5, h)
       if kk == 1 && abs(slope) > 0.004 {
         if slope > 0 { g.setFillColor(red: 20 / 255, green: 10 / 255, blue: 40 / 255, alpha: min(0.2, slope * 1.2)) } else { g.setFillColor(red: 1, green: 1, blue: 1, alpha: min(0.22, -slope)) }
@@ -132,7 +165,9 @@ struct Spec: Equatable {
       if let b, let band = bands[b.id] { b.px = xx + w / 2; b.py = yy - Double(r.n) * h + Double(band.rows) * h / 2; b.box = CGRect(x: xx, y: yy - Double(r.n) * h, width: w, height: Double(band.rows) * h) }
       y += h
     }
-    if woven > 0.98 {
+    shuttleAt = shuttle.map { CGPoint(x: $0.x, y: $0.y) }
+    if let s = shuttle { drawShuttle(g, s, c: c, w: w, y0: y0, length: length, sway: sway(length)) }
+    if !knits || (!loading && knit >= real && ghost <= max(0, real - plain) + 0.5) {
       let e = sway(length), f0 = (va + vb) * 4
       g.setStrokeColor(red: 0xf3 / 255.0, green: 0xe6 / 255.0, blue: 0xc8 / 255.0, alpha: 1); g.setLineWidth(max(1.4, c * 0.2)); g.beginPath()
       var q = 3.0
@@ -145,6 +180,27 @@ struct Spec: Equatable {
     len = length
     _ = go
     return thread
+  }
+  /// The wooden shuttle carrying its thread across the row being woven, with loose warp threads below.
+  private func drawShuttle(_ g: CGContext, _ s: (x: Double, y: Double, right: Bool, from: Double), c: Double, w: Double, y0: Double, length: Double, sway: Double) {
+    g.saveGState()
+    // Warp threads waiting below the cloth.
+    g.setStrokeColor(red: 0x8a / 255.0, green: 0x6e / 255.0, blue: 0x55 / 255.0, alpha: 0.55); g.setLineWidth(1)
+    var q = 4.0
+    while q < w { g.move(to: CGPoint(x: x + sway + q, y: y0 + length)); g.addLine(to: CGPoint(x: x + sway + q + sin(q) * 2, y: y0 + length + 26)); q += 7 }
+    g.strokePath()
+    // The weft thread back to where the row started.
+    g.setStrokeColor(Ink.marigold.cg); g.setLineWidth(1.4)
+    g.move(to: CGPoint(x: s.from, y: s.y)); g.addLine(to: CGPoint(x: s.x, y: s.y)); g.strokePath()
+    // The shuttle: a little boat of wood with a bobbin.
+    let L = 22.0, H = max(6, c * 1.25), x0 = s.right ? s.x - 3 : s.x - L + 3
+    let boat = CGMutablePath()
+    boat.move(to: CGPoint(x: x0, y: s.y)); boat.addQuadCurve(to: CGPoint(x: x0 + L, y: s.y), control: CGPoint(x: x0 + L / 2, y: s.y - H))
+    boat.addQuadCurve(to: CGPoint(x: x0, y: s.y), control: CGPoint(x: x0 + L / 2, y: s.y + H)); boat.closeSubpath()
+    g.addPath(boat); g.setFillColor(RGB(0x8a4a32).cg); g.fillPath()
+    g.rect(x0 + L / 2 - 4, s.y - 1.6, 8, 3.2, Ink.marigold)
+    g.addPath(boat); g.setStrokeColor(Ink.ink.cg); g.setLineWidth(1.5); g.strokePath()
+    g.restoreGState()
   }
   private func draw(_ g: CGContext, _ image: CGImage?, row: Int, _ dest: CGRect) {
     guard let image, let part = image.cropping(to: CGRect(x: 0, y: Double(row) * Cloth.unit, width: Double(image.width), height: Cloth.unit)) else { return }
@@ -179,9 +235,15 @@ struct Card {
   var lastList: [Bit] = []
   var pageAt = -9.0
   var page = Page.overview
-  var woven = 1.0
+  var loading: Set<Page> = []
   var cloths: [String: Cloth] = [:]
   var ball = 0.0, freed = 0.0
+  /// How far each yarn ball on the Overview has turned.
+  var spin = [Double](repeating: 0, count: 7)
+  /// Where each yarn ball has rolled to. Empty until the Overview first draws.
+  var yarnX: [Double] = []
+  /// Threads from shuttles to yarn balls, drawn on their own thin layer.
+  var threads: [(a: CGPoint, b: CGPoint, c: RGB, k: Double)] = []
   var card = Card()
   var cheer = 0.0
   var jolt = 0.0
@@ -214,7 +276,6 @@ struct Card {
     guard now > last + 0.001 else { return }
     dt = min(0.05, now - last); last = now; t += dt; tick += 1
     cheer = max(0, cheer - dt); jolt -= dt
-    if woven < 1 { woven = still ? 1 : min(1, woven + dt / 2.4) }
     ball = mix(ball, freed, 0.06)
     drag *= 0.7
     stepCard(dt)

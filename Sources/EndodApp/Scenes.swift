@@ -146,16 +146,48 @@ import SwiftUI
       g.addCurve(to: CGPoint(x: x, y: y - r), control1: CGPoint(x: th.x + 40, y: th.y + 30), control2: CGPoint(x: (th.x + x) / 2, y: max(th.y, y) - 40 + sin(play.t * 9) * 14)); g.strokePath()
     }
     guard r > 0 else { return }
-    g.saveGState(); g.translateBy(x: x, y: y); g.rotate(by: th != nil ? play.t * 7 : b * 0.3)
-    g.dot(0, 0, r, Ink.go); g.addEllipse(in: CGRect(x: -r, y: -r, width: r * 2, height: r * 2)); g.clip(); g.setLineWidth(1.8)
-    for k in 0..<4 {
-      g.rotate(by: 0.85)
-      if k % 2 == 1 { g.setStrokeColor(red: 1, green: 1, blue: 1, alpha: 0.5) } else { g.setStrokeColor(red: 80 / 255, green: 10 / 255, blue: 0, alpha: 0.45) }
-      var a = -r; while a < r { g.strokeEllipse(in: CGRect(x: a - r * 0.32, y: -r * 1.1, width: r * 0.64, height: r * 2.2)); a += 6 }
-    }
-    g.restoreGState()
+    yarn(g, x, y, r, Ink.go, th != nil ? play.t * 7 : b * 0.3)
     if b > 0.1 { text(g, String(format: "%.1f GB", b), x + r + 12, y + 7, size: 20, color: Ink.ink, center: false) }
   }
+
+  /// A ball of yarn, wound criss-cross: two crossing layers of strands over a few turns round the middle.
+  static func yarn(_ g: CGContext, _ x: Double, _ y: Double, _ r: Double, _ c: RGB, _ turn: Double) {
+    g.saveGState()
+    g.dot(x + 3, y + 3, r, Ink.ink)
+    g.translateBy(x: x, y: y)
+    g.dot(0, 0, r, c)
+    g.addEllipse(in: CGRect(x: -r, y: -r, width: r * 2, height: r * 2)); g.clip()
+    let dark = c.mix(Ink.ink, 0.45), light = c.mix(RGB(0xfff6dc), 0.5), gap = max(3.2, r / 4.2)
+    g.setLineWidth(max(1.1, r / 11)); g.setLineCap(.round)
+    // Each layer is a set of parallel strands bent round the ball, so it reads as round, not flat.
+    for (k, angle) in [0.75, -0.75, 0.0].enumerated() {
+      g.saveGState(); g.rotate(by: angle + turn * (k == 2 ? 0.6 : 1))
+      var a = -r - gap + (turn * 3).truncatingRemainder(dividingBy: gap)
+      while a < r + gap {
+        let bend = sqrt(max(0, 1 - (a / r) * (a / r))) * r * 0.42
+        g.setStrokeColor((k == 1 ? light : dark).cg)
+        g.move(to: CGPoint(x: a, y: -r * 1.05)); g.addQuadCurve(to: CGPoint(x: a, y: r * 1.05), control: CGPoint(x: a + bend, y: 0)); g.strokePath()
+        a += gap * (k == 2 ? 2.2 : 1)
+      }
+      g.restoreGState()
+    }
+    // Shade the lower side, light the upper one.
+    g.setFillColor(red: 0.17, green: 0.12, blue: 0.11, alpha: 0.18); g.fillEllipse(in: CGRect(x: -r * 0.6, y: -r * 0.25, width: r * 1.9, height: r * 1.6))
+    g.setFillColor(red: 1, green: 1, blue: 1, alpha: 0.28); g.fillEllipse(in: CGRect(x: -r * 0.62, y: -r * 0.7, width: r * 0.6, height: r * 0.42))
+    g.resetClip()
+    g.setStrokeColor(Ink.ink.cg); g.setLineWidth(2); g.strokeEllipse(in: CGRect(x: -r, y: -r, width: r * 2, height: r * 2))
+    g.restoreGState()
+  }
+
+  /// Yarn balls on the Overview mat, one colour each. A cloth being woven pulls its thread from one.
+  static let yarns: [(x: Double, y: Double, r: Double, c: RGB)] = {
+    let colors = [Ink.cobalt, Ink.marigold, Ink.forest, Ink.teal, Ink.purple, Ink.gold, Ink.cobalt]
+    return colors.enumerated().map { k, c in
+      // One ball under each cloth; the middle one steps aside for the tomato ball.
+      let x = OVX + Double(k) * OVG + OVW / 2 + (k == 3 ? 30 : 0)
+      return (x, k % 2 == 0 ? 666 : 676, k == 3 ? 9 : k % 2 == 0 ? 13.5 : 11, c)
+    }
+  }()
 
   // MARK: Overview and Caches
 
@@ -171,10 +203,24 @@ import SwiftUI
       play.cloths[p.rawValue] = cloth
       cloth.set(cloths[p] ?? [], dress: p.dress, sizes: p != .guardian && p != .startup && p != .ai)
       cloth.x = OVX + Double(k) * OVG
-      if let x = cloth.hang(g, x: cloth.x, w: OVW, c: oc, t: t, y0: OVY, k: Double(k), still: play.still, woven: play.woven, go: Ink.go) { th = x }
+      if let x = cloth.hang(g, x: cloth.x, w: OVW, c: oc, t: t, y0: OVY, k: Double(k), still: play.still, knits: true, loading: play.loading.contains(p), go: Ink.go) { th = x }
     }
     g.round(CGRect(x: 222, y: 152, width: 548, height: 11), 5, RGB(0x5e3122))
     Weave.diamond(g, 237, 157, 10, Ink.marigold); Weave.diamond(g, 755, 157, 10, Ink.marigold)
+    // Threads from the shuttles down to their yarn balls; a ball turns while it feeds.
+    // While its cloth is being woven, a ball rolls about the floor feeding thread; then it rolls home.
+    if play.yarnX.count != yarns.count { play.yarnX = yarns.map(\.x) }
+    play.threads = []
+    for (k, p) in hang.enumerated() {
+      let b = yarns[k], shuttle = play.t - play.pageAt > 0.95 ? play.cloths[p.rawValue]?.shuttleAt : nil
+      let roam = b.x + sin(t * 0.55 + Double(k) * 1.9) * 120 + sin(t * 1.3 + Double(k)) * 34
+      let want = shuttle != nil && !play.still ? min(736 - b.r, max(256 + b.r, roam)) : b.x
+      let x = play.yarnX[k], nx = play.still ? want : mix(x, want, 0.045)
+      play.spin[k] += (nx - x) / b.r
+      play.yarnX[k] = nx
+      if let s = shuttle { play.threads.append((s, CGPoint(x: nx, y: b.y - b.r), b.c, Double(k))) }
+    }
+    for (k, b) in yarns.enumerated() { yarn(g, play.yarnX[k], b.y, b.r, b.c, play.spin[k]) }
     ball(g, 496, 664, th, play)
   }
 

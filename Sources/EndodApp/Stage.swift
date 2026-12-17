@@ -37,20 +37,41 @@ struct Stage: View {
     let hot = show.hot
     ZStack(alignment: .topLeading) {
       TimelineView(.animation(minimumInterval: 1.0 / 60, paused: !moving)) { tl in
+       ZStack {
         Canvas { c, _ in
           play.advance(tl.date.timeIntervalSinceReferenceDate)
           let list = play.list(specs)
           for (n, b) in list.enumerated() { play.step(b, n, hot: b.id == hot || b.id == focus, dim: focus != nil && b.id != focus && page != .map) }
+          play.loading = Set(Scenes.hang.filter { model.pending($0) })
           var clothBits: [Page: [Bit]] = [:]
           for (p, l) in cloths { clothBits[p] = l.enumerated().map { n, s in let b = play.bit(s); play.step(b, n, hot: false, dim: false); return b } }
           if page == .overview, play.drag != 0 { stir(play) }
           c.withCGContext { g in Scenes.draw(g, page: page, list: list, cloths: clothBits, d: d, play: play, hot: hot, busy: model.sheet == .cleaning) }
         }
+        // Every shape gets an ink outline and a hard shadow.
+        .shadow(color: d.edge.color, radius: 0, x: 2, y: 0).shadow(color: d.edge.color, radius: 0, x: -2, y: 0)
+        .shadow(color: d.edge.color, radius: 0, x: 0, y: 2).shadow(color: d.edge.color, radius: 0, x: 0, y: -2)
+        .shadow(color: d.edge.color, radius: 0, x: 5, y: 5)
+        // Yarn threads stay thin, so they go on top without the outline.
+        Canvas { c, _ in
+          // Reading the frame's date makes this layer redraw every frame, like the one under it.
+          _ = tl.date
+          guard page == .overview else { return }
+          let t = play.still ? 0 : play.t
+          c.withCGContext { g in
+            g.translateBy(x: -216, y: 0); g.setLineCap(.round)
+            for th in play.threads {
+              let a = th.a, b = th.b, sag = sin(t * 3 + th.k) * 6
+              let path = CGMutablePath()
+              path.move(to: a)
+              path.addCurve(to: b, control1: CGPoint(x: a.x + (b.x - a.x) * 0.2, y: a.y + (b.y - a.y) * 0.5 + sag), control2: CGPoint(x: b.x - sag, y: b.y - 30))
+              g.addPath(path); g.setStrokeColor(Ink.ink.cg.copy(alpha: 0.45)!); g.setLineWidth(2.6); g.strokePath()
+              g.addPath(path); g.setStrokeColor(th.c.cg); g.setLineWidth(1.4); g.strokePath()
+            }
+          }
+        }
+       }
       }
-      // Every shape gets an ink outline and a hard shadow.
-      .shadow(color: d.edge.color, radius: 0, x: 2, y: 0).shadow(color: d.edge.color, radius: 0, x: -2, y: 0)
-      .shadow(color: d.edge.color, radius: 0, x: 0, y: 2).shadow(color: d.edge.color, radius: 0, x: 0, y: -2)
-      .shadow(color: d.edge.color, radius: 0, x: 5, y: 5)
       .allowsHitTesting(false)
       Heading().allowsHitTesting(false)
       if let tip = show.tip { TipView(tip: tip).allowsHitTesting(false) }

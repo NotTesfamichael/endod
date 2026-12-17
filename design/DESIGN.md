@@ -26,6 +26,7 @@ The window is always 1200 × 760. Sidebar 216, the stage 560, the panel 421, the
 
 ## Motion
 - The soapberry hops down the sidebar to the page you open and watches the pointer.
+- Scanning knits the Overview cloths: plain rows grow while a section is still being read, then its colours knit down over them. Each cloth's yarn ball rolls about the floor feeding its shuttle, and rolls home when the cloth is done.
 - Each page arrives its own way, and a page card crashes in. You can grab it and throw it; it falls away by itself.
 - Cleaning sends coins to the meter, pops each size, and ends with a stamp. A dry run only tugs the cloth.
 - The stage draws at the screen's rate while something moves, and stops when Endod isn't in front. Reduce Motion turns all of it off.

@@ -317,9 +317,21 @@ import SwiftUI
 
   // MARK: - Settings
 
+  /// Asks for Touch ID or the Mac's password, then makes the change. Cancelling changes nothing.
+  /// The reason finishes the sentence "Endod is trying to …".
+  func approved(_ reason: String, _ change: @escaping @MainActor () -> Void) {
+    Task.detached(priority: .userInitiated) {
+      let yes = Approval.ask(reason)
+      await MainActor.run { if yes { change() } else { self.say("Nothing changed.") } }
+    }
+  }
+
   func set(_ tweak: Tweak, _ on: Bool) {
     if tweak.usesProfile { if on { tweakDraft.insert(tweak.id) } else { tweakDraft.remove(tweak.id) }; return }
     guard !dry else { dryToast(on ? "It would set \(tweak.changes.map(\.words).joined(separator: ", "))." : "It would put the old value back."); return }
+    approved("\(on ? "turn on" : "turn off") \(tweak.name)") { self.apply(tweak, on) }
+  }
+  private func apply(_ tweak: Tweak, _ on: Bool) {
     do {
       if on { try Tweaks.apply(tweak, history: .shared); tweaksOn.insert(tweak.id) } else { try Tweaks.undo(tweak, history: .shared); tweaksOn.remove(tweak.id) }
       say(on ? "\(tweak.name) is on. \(tweak.note)" : "\(tweak.name) is back to how it was.")
@@ -330,6 +342,9 @@ import SwiftUI
 
   func set(_ group: Startup.Group, _ on: Bool) {
     guard !dry else { dryToast("It would turn \(on ? "on" : "off") \(plural(group.jobs.count, "item")) of \(group.name)."); return }
+    approved("turn \(on ? "on" : "off") \(group.name) at login") { self.apply(group, on) }
+  }
+  private func apply(_ group: Startup.Group, _ on: Bool) {
     busy = group.id
     Task.detached {
       let problem: String?
@@ -339,6 +354,9 @@ import SwiftUI
   }
   func firewall() {
     guard !dry else { dryToast("It would turn the firewall on."); return }
+    approved("turn on the firewall") { self.applyFirewall() }
+  }
+  private func applyFirewall() {
     Task.detached {
       let problem: String?
       do { try Guard.turnOnFirewall(); problem = nil } catch { problem = error.localizedDescription }
@@ -346,6 +364,9 @@ import SwiftUI
     }
   }
   func set(_ job: Autopilot.Job, _ on: Bool) {
+    approved("turn \(on ? "on" : "off") \(job.name.lowercased())") { self.apply(job, on) }
+  }
+  private func apply(_ job: Autopilot.Job, _ on: Bool) {
     do {
       try Autopilot.set(job, on: on, tool: tool, settings: settings)
       if on { jobsOn.insert(job) } else { jobsOn.remove(job) }
@@ -353,6 +374,9 @@ import SwiftUI
     } catch { say(error.localizedDescription) }
   }
   func undo(_ entry: History.Entry) {
+    approved("undo \(entry.title)") { self.applyUndo(entry) }
+  }
+  private func applyUndo(_ entry: History.Entry) {
     do {
       switch entry.kind {
       case .tweak: if let tweak = entry.subject.flatMap(Tweaks.find) { try Tweaks.undo(tweak, history: .shared) }
@@ -374,6 +398,9 @@ import SwiftUI
   func offerProfile(thenDelete: Bool = false) {
     let count = aiDraft.count + tweakDraft.count
     guard !dry else { dryToast("It would make a profile with \(plural(count, "setting"))\(thenDelete ? ", then delete the AI models" : "")."); return }
+    approved("change \(plural(count, "setting")) with a profile") { self.applyProfile(count, thenDelete) }
+  }
+  private func applyProfile(_ count: Int, _ thenDelete: Bool) {
     do {
       if count == 0 {
         Profile.openSettings()
@@ -400,6 +427,9 @@ import SwiftUI
     let list = unusedModels
     guard !list.isEmpty else { say("Turn the features off first. Otherwise macOS downloads the models again."); return }
     guard !dry else { dryToast("It would delete: \(list.map(\.name).joined(separator: ", ").lowercased())."); return }
+    approved("delete the Apple Intelligence models") { self.applyDelete(list) }
+  }
+  private func applyDelete(_ list: [Intelligence.Model]) {
     busy = "models"
     Task.detached(priority: .userInitiated) {
       let result = Intelligence.delete(list)

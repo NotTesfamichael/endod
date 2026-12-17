@@ -21,7 +21,11 @@ import SwiftUI
       if let t = big.tiffRepresentation, let b = NSBitmapImageRep(data: t) { try? b.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: folder + "/hand.png")) }
       await wait(1.5); snap("00-start")
       model.scan(); await wait(1.2); snap("01-scanning")
-      while model.phase != .done || model.findings?.pending.isEmpty == false { await wait(0.2) }
+      await wait(2); snap("01b-knitting"); await wait(2.5); snap("01c-knitting")
+      while model.phase != .done { await wait(0.1) }
+      await wait(0.6); snap("01d-arrived"); await wait(0.8); snap("01e-arriving")
+      while model.findings?.pending.isEmpty == false { await wait(0.2) }
+      await wait(0.5); snap("01f-apps")
       await wait(3); snap("02-overview")
       // Measures how smoothly the stage draws.
       let t0 = Play.shared.tick; await wait(2); print("frames per second:", Double(Play.shared.tick - t0) / 2)

@@ -93,7 +93,7 @@ struct Root: View {
     .onChange(of: still) { _, v in Play.shared.still = v }
     .onChange(of: model.page) { old, new in arrive(old, new) }
     .onChange(of: model.phase) { _, new in
-      if new == .scanning { Play.shared.woven = 0; Sound.blip(200, 0.4, 800, 0.02, square: false) }
+      if new == .scanning { for c in Play.shared.cloths.values { c.knit = 0; c.ghost = 0 }; Sound.blip(200, 0.4, 800, 0.02, square: false) }
       if new == .done { Sound.blip(784, 0.1); Sound.blip(1046, 0.16, 1046, 0.03, after: 0.1) }
     }
     .onChange(of: model.job?.lines.count ?? 0) { _, n in cleaned(n) }
