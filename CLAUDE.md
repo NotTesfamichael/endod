@@ -18,6 +18,7 @@ Everything here is written for Endod. Don't copy code, text, icons or artwork fr
 - Build: `swift build`
 - Test: `swift test`
 - App: `scripts/build-app.sh` (add `--fast` for this Mac only), then `open build/Endod.app`
+- Disk image to share: `scripts/build-app.sh && scripts/make-dmg.sh` makes `build/Endod.dmg`
 - Pictures of every page: `swift build -Xswiftc -DSHOTS`, then run `EndodApp` with `ENDOD_SHOTS` set to a folder
 - Speed: `swift build -c release && .build/release/endod bench ~/Library/Caches`
 
