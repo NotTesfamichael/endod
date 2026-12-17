@@ -18,7 +18,8 @@ tiffutil -cathidpicheck $stage/.background/background.png $stage/.background/bac
 /bin/rm $stage/.background/*.png
 
 # A writable image first, so Finder can save the window layout into it.
-[[ -d "/Volumes/$name" ]] && hdiutil detach -quiet "/Volumes/$name"
+# A copy left open by an earlier run would block this one.
+for v in /Volumes/"$name"*(N); do hdiutil detach -quiet -force "$v" || true; done
 hdiutil create -volname "$name" -srcfolder $stage -fs HFS+ -format UDRW -ov $rw >/dev/null
 /bin/rm -rf $stage
 mount=$(hdiutil attach -readwrite -noverify -noautoopen $rw | grep -o "/Volumes/.*$")
@@ -53,7 +54,7 @@ sleep 1
 /bin/cp build/Endod.icns "$mount/.VolumeIcon.icns"
 SetFile -a C "$mount" 2>/dev/null || true
 sync
-hdiutil detach -quiet "$mount"
+hdiutil detach -quiet "$mount" || { sleep 2; hdiutil detach -quiet -force "$mount"; }
 hdiutil convert $rw -format UDZO -imagekey zlib-level=9 -o build/Endod.dmg >/dev/null
 /bin/rm -f $rw
 # The file itself shows the Endod icon in Finder too.

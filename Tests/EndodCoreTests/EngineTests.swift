@@ -332,3 +332,41 @@ final class Fake {
     #expect(list.map(\.id) == ["left:com.gone.app"] && !list[0].recommended)
   }
 }
+
+@Suite struct TouchForSudoTests {
+  /// Runs the setup line on a copy of Apple's template in a temporary folder. The real file is never touched.
+  private func run(_ on: Bool, _ file: String, _ template: String) -> Shell.Result {
+    Shell.run("/bin/sh", ["-c", Guard.touchScript(on, file: file, template: template)])
+  }
+  private func folder() throws -> String {
+    let dir = NSTemporaryDirectory() + "endod-touch-" + UUID().uuidString
+    try FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
+    try "# sudo_local: local config file\n# uncomment following line to enable Touch ID for sudo\n#auth       sufficient     pam_tid.so\n".write(toFile: dir + "/template", atomically: true, encoding: .utf8)
+    return dir
+  }
+  private func lines(_ file: String) -> [String] { ((try? String(contentsOfFile: file, encoding: .utf8)) ?? "").split(separator: "\n").map(String.init) }
+
+  @Test func turnsOnFromTheTemplateAndOffAgain() throws {
+    let dir = try folder(); defer { try? FileManager.default.removeItem(atPath: dir) }
+    let file = dir + "/sudo_local"
+    #expect(run(true, file, dir + "/template").ok)
+    #expect(lines(file).filter { $0.hasPrefix("auth") && $0.contains("pam_tid.so") }.count == 1)
+    #expect(lines(file).count == 3)
+    // Running it again changes nothing.
+    #expect(run(true, file, dir + "/template").ok)
+    #expect(lines(file).filter { $0.contains("pam_tid.so") }.count == 1)
+    #expect(run(false, file, dir + "/template").ok)
+    #expect(lines(file).contains("#auth       sufficient     pam_tid.so"))
+    #expect(!lines(file).contains { $0.hasPrefix("auth") })
+  }
+
+  @Test func keepsOtherLinesInAnExistingFile() throws {
+    let dir = try folder(); defer { try? FileManager.default.removeItem(atPath: dir) }
+    let file = dir + "/sudo_local"
+    try "auth       sufficient     pam_smartcard.so\n".write(toFile: file, atomically: true, encoding: .utf8)
+    #expect(run(true, file, dir + "/template").ok)
+    #expect(lines(file) == ["auth       sufficient     pam_smartcard.so", "auth       sufficient     pam_tid.so"])
+    #expect(run(false, file, dir + "/template").ok)
+    #expect(lines(file) == ["auth       sufficient     pam_smartcard.so", "#auth       sufficient     pam_tid.so"])
+  }
+}

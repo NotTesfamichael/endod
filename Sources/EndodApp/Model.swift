@@ -354,6 +354,14 @@ import SwiftUI
       await MainActor.run { self.busy = nil; self.say(problem ?? "\(group.name) is \(on ? "on" : "off")."); self.refresh() }
     }
   }
+  func touchForSudo(_ on: Bool) {
+    guard !dry else { dryToast(on ? "It would let administrator changes take Touch ID." : "It would make administrator changes ask for the password again."); return }
+    Task.detached {
+      let problem: String?
+      do { try Guard.setTouchForSudo(on); problem = nil } catch { problem = error.localizedDescription }
+      await MainActor.run { self.say(problem ?? (on ? "Touch ID is on for administrator changes." : "Administrator changes ask for the password again.")); self.refresh() }
+    }
+  }
   func firewall() {
     guard !dry else { dryToast("It would turn the firewall on."); return }
     approved("turn on the firewall", admin: true) { self.applyFirewall() }

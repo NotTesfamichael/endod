@@ -62,6 +62,12 @@ public enum Shell {
   static func admin(_ commands: [[String]], reason: String) -> Result {
     let script = commands.map { $0.map(quote).joined(separator: " ") }.joined(separator: " && ")
     if getuid() == 0 { return run("/bin/sh", ["-c", script]) }
+    // With Touch ID turned on for sudo, a fingerprint approves the change and nothing else asks.
+    if Guard.touchForSudo {
+      let result = run("/usr/bin/sudo", ["/bin/sh", "-c", script], limit: 300)
+      let refused = ["a terminal is required", "a password is required", "no password was provided", "incorrect password"].contains { result.output.contains($0) }
+      return refused ? Result(status: 1, output: "You didn't confirm with Touch ID, so nothing changed.") : result
+    }
     // Use the approval just given (Touch ID or password), so macOS doesn't ask a second time.
     if let ref = Approval.recent(), let result = Approval.runAsAdmin(script, with: ref) { return result }
     if Approval.recent() == nil, let yes = Approval.admin(reason) {

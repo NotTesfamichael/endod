@@ -446,6 +446,7 @@ struct CheckRow: View {
           }.padding(.leading, 6).frame(height: 44).contentShape(.rect)
         }.buttonStyle(Plain())
         if bad && check.id == "firewall" { Button("Fix") { model.firewall(); Sound.tune() }.buttonStyle(Put()).padding(.trailing, 4) }
+        if bad && check.id == "touchid" { Button("Turn on") { model.touchForSudo(true); Sound.tune() }.buttonStyle(Put()).padding(.trailing, 4) }
         else if bad { Button("How") { model.show(.check(check.id)) }.buttonStyle(Put()).padding(.trailing, 4) }
       }
       .background(show.hot == hot || model.info == .check(check.id) ? Ink.paper.color : .clear)
@@ -731,7 +732,8 @@ struct Detail: View {
     part(c.good == false ? "To fix it" : "Where to change it") { words(c.fix) }
     HStack(spacing: 10) {
       if c.id == "firewall" && c.good == false { Button("Turn on") { model.firewall(); Sound.tune() }.buttonStyle(Chunky(small: true)) }
-      if c.id != "ssh" && c.id != "sip" { Button("Settings") { model.open(c.id == "firewall" ? "com.apple.Network-Settings.extension?Firewall" : c.id == "xprotect" ? "com.apple.Software-Update-Settings.extension" : "com.apple.settings.PrivacySecurity.extension") }.buttonStyle(Chunky(alt: true, small: true)) }
+      if c.id == "touchid" { Button(c.good == true ? "Turn off" : "Turn on") { model.touchForSudo(c.good != true); Sound.tune() }.buttonStyle(Chunky(alt: c.good == true, small: true)) }
+      if c.id != "ssh" && c.id != "sip" && c.id != "touchid" { Button("Settings") { model.open(c.id == "firewall" ? "com.apple.Network-Settings.extension?Firewall" : c.id == "xprotect" ? "com.apple.Software-Update-Settings.extension" : "com.apple.settings.PrivacySecurity.extension") }.buttonStyle(Chunky(alt: true, small: true)) }
     }
   }
 

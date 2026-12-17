@@ -17,9 +17,9 @@ public enum Guard {
   }
 
   public static func run() -> [Check] {
-    var results = [Check?](repeating: nil, count: 6)
+    var results = [Check?](repeating: nil, count: 7)
     let lock = NSLock()
-    let jobs: [() -> Check] = [vault, sip, gatekeeper, firewall, malware, ssh]
+    let jobs: [() -> Check] = [vault, sip, gatekeeper, firewall, malware, ssh, touch]
     DispatchQueue.concurrentPerform(iterations: jobs.count) { i in
       let check = jobs[i]()
       lock.lock(); results[i] = check; lock.unlock()
@@ -74,6 +74,42 @@ public enum Guard {
     check.keys = keys
     return check
   }
+
+  // MARK: Touch ID for administrator changes
+
+  static let sudoLocal = "/etc/pam.d/sudo_local"
+
+  /// True when macOS's own sudo setting takes Touch ID. Then administrator changes take a fingerprint, not the password.
+  public static var touchForSudo: Bool {
+    [sudoLocal, "/etc/pam.d/sudo"].contains { file in
+      ((try? String(contentsOfFile: file, encoding: .utf8)) ?? "").split(separator: "\n").contains {
+        let line = $0.trimmingCharacters(in: .whitespaces)
+        return line.hasPrefix("auth") && line.contains("pam_tid.so")
+      }
+    }
+  }
+
+  static func touch() -> Check {
+    let ok = touchForSudo
+    return Check(id: "touchid", name: "Touch ID for administrator changes", detail: ok ? "Administrator changes take your fingerprint" : "Administrator changes need your password", what: "A macOS setting for sudo. When it's on, Endod and Terminal take Touch ID instead of your password for administrator work. It stays on after macOS updates.", good: ok, label: ok ? "On" : "Off", command: "cat /etc/pam.d/sudo_local", answer: ok ? "auth sufficient pam_tid.so" : "Not set", fix: "Turn it on here, once, with your password")
+  }
+
+  /// Turns Touch ID for sudo on or off, with Apple's own sudo_local file. Turning it on asks for the password one last time.
+  public static func setTouchForSudo(_ on: Bool, history: History = .shared) throws {
+    let script = touchScript(on, file: sudoLocal)
+    let answer = Shell.admin([["/bin/sh", "-c", script]], reason: on ? "Endod wants to turn on Touch ID for administrator changes." : "Endod wants to turn off Touch ID for administrator changes.")
+    guard answer.ok else { throw Problem(answer.output) }
+    guard touchForSudo == on else { throw Problem("macOS didn't take the change. Nothing else was changed.") }
+    try history.add(.init(kind: .security, title: "Touch ID for administrator changes", detail: on ? "Turned on" : "Turned off", commands: [on ? "Uncomment pam_tid.so in /etc/pam.d/sudo_local" : "Comment out pam_tid.so in /etc/pam.d/sudo_local"]))
+  }
+
+  /// The fixed shell line that turns the pam_tid line on or off in a sudo_local file. Owner changes only apply as root.
+  static func touchScript(_ on: Bool, file: String, template: String = "/etc/pam.d/sudo_local.template") -> String {
+    on
+      ? "f=\(Shell.quote(file)); [ -f \"$f\" ] || /bin/cp \(Shell.quote(template)) \"$f\"; /bin/chmod u+w \"$f\"; /usr/bin/sed -i '' 's/^#[[:space:]]*\\(auth[[:space:]].*pam_tid\\.so\\)/\\1/' \"$f\"; /usr/bin/grep -Eq '^[[:space:]]*auth[[:space:]].*pam_tid[.]so' \"$f\" || /usr/bin/printf 'auth       sufficient     pam_tid.so\\n' >> \"$f\"; [ \"$(/usr/bin/id -u)\" != 0 ] || /usr/sbin/chown root:wheel \"$f\"; /bin/chmod 444 \"$f\""
+      : "f=\(Shell.quote(file)); [ -f \"$f\" ] || exit 0; /bin/chmod u+w \"$f\"; /usr/bin/sed -i '' 's/^\\([[:space:]]*auth[[:space:]].*pam_tid\\.so\\)/#\\1/' \"$f\"; /bin/chmod 444 \"$f\""
+  }
+
 
   public static func turnOnFirewall(history: History = .shared) throws {
     let answer = Shell.admin([[wall, "--setglobalstate", "on"]], reason: "Endod wants to turn on the macOS firewall.")
