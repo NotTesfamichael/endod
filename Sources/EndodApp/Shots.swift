@@ -56,6 +56,12 @@ import SwiftUI
         if let i = apps.first(where: \.removesApp) { model.review([i]); await wait(1.6); snap("21b-uninstall") }
         NSApp.terminate(nil)
       }
+      // ENDOD_SHOTS_ONLY=blocks: every page in Blocks, then quit. The look goes back as it was.
+      if ProcessInfo.processInfo.environment["ENDOD_SHOTS_ONLY"] == "blocks" {
+        let was = Play.shared.look; Play.shared.look = .blocks
+        for p in Page.allCases.dropFirst() { model.go(p); await wait(1.5); snap("blocks-\(p.rawValue)") }
+        Play.shared.look = was; NSApp.terminate(nil)
+      }
       await wait(3); snap("02-overview")
       // Measures how smoothly the stage draws.
       let t0 = Play.shared.tick; await wait(2); print("frames per second:", Double(Play.shared.tick - t0) / 2)

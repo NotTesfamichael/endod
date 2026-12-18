@@ -280,14 +280,18 @@ import SwiftUI
   // MARK: Disk map
 
   struct Square { let bit: Bit; let r: CGRect }
-  static func squares(_ list: [Bit], _ area: CGRect) -> [Square] {
+  /// `least` is the smallest share of the area any one square gets, so a tiny thing next to a huge one still has room for its words.
+  static func squares(_ list: [Bit], _ area: CGRect, least: Double = 0) -> [Square] {
     var out: [Square] = []
+    let all = list.reduce(0) { $0 + max(0.0001, $1.spec.gb) }
+    let floor = min(least, 1 / Double(max(1, list.count))) * all
+    func size(_ b: Bit) -> Double { max(0.0001, b.spec.gb, floor) }
     func go(_ l: ArraySlice<Bit>, _ r: CGRect) {
       guard !l.isEmpty else { return }
       if l.count == 1 { out.append(Square(bit: l.first!, r: r)); return }
-      let tot = l.reduce(0) { $0 + max(0.0001, $1.spec.gb) }
+      let tot = l.reduce(0) { $0 + size($1) }
       var a = 0.0, n = l.startIndex
-      while n < l.endIndex - 1 && (a + max(0.0001, l[n].spec.gb) / 2 < tot / 2 || n == l.startIndex) { a += max(0.0001, l[n].spec.gb); n += 1 }
+      while n < l.endIndex - 1 && (a + size(l[n]) / 2 < tot / 2 || n == l.startIndex) { a += size(l[n]); n += 1 }
       let k = a / tot
       if r.width > r.height {
         go(l[l.startIndex..<n], CGRect(x: r.minX, y: r.minY, width: r.width * k, height: r.height)); go(l[n...], CGRect(x: r.minX + r.width * k, y: r.minY, width: r.width * (1 - k), height: r.height))

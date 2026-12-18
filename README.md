@@ -7,7 +7,7 @@ Frees disk space, controls what runs in the background and changes hidden macOS 
 It always shows exactly what it will do first.</p>
 
 <p align="center">
-<a href="https://github.com/NotTesfamichael/endod/releases/latest/download/Endod.dmg"><b>Download for Mac</b></a> ·
+<a href="https://endod.kiyadur.com/Endod.dmg"><b>Download for Mac</b></a> ·
 <a href="https://nottesfamichael.github.io/endod/">Website</a> ·
 <a href="https://github.com/NotTesfamichael/endod/releases">Releases</a>
 </p>
@@ -39,7 +39,7 @@ Endod (እንዶድ) is named after the Ethiopian soapberry, used for generation
 
 ## Install
 
-Download [Endod.dmg](https://github.com/NotTesfamichael/endod/releases/latest/download/Endod.dmg). It is a universal app for Apple silicon and Intel, macOS 15 or later. Separate [Apple silicon](https://github.com/NotTesfamichael/endod/releases/latest/download/Endod-AppleSilicon.zip) and [Intel](https://github.com/NotTesfamichael/endod/releases/latest/download/Endod-Intel.zip) builds are on the releases page too.
+Download [Endod.dmg](https://endod.kiyadur.com/Endod.dmg). It is a universal app for Apple silicon and Intel, macOS 15 or later. Separate [Apple silicon](https://endod.kiyadur.com/Endod-AppleSilicon.zip) and [Intel](https://endod.kiyadur.com/Endod-Intel.zip) builds are on the releases page too.
 
 Endod is not notarized by Apple, so macOS asks once:
 

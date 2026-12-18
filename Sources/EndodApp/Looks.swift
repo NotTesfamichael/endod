@@ -529,7 +529,8 @@ enum Look: String, CaseIterable, Identifiable {
         shown = shown.enumerated().sorted { (rank[$0.element.id] ?? 1000 + $0.offset) < (rank[$1.element.id] ?? 1000 + $1.offset) }.map(\.element)
         if let m { shown.append(m) }
         blocksShown = shown
-        let sq = Scenes.squares(shown, area)
+        // Each tile gets at least room for a name and a size, however small it is next to the biggest.
+        let sq = Scenes.squares(shown, area, least: 88 * 64 * 1.8 / max(1, area.width * area.height))
         rects = sq.map { ($0.bit.id, $0.r) }
         if sq.allSatisfy({ $0.r.width >= 88 && $0.r.height >= 64 }) { break }
       }
