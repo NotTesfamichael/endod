@@ -6,6 +6,8 @@ import SwiftUI
   struct Tip: Equatable { var at: CGPoint; var name: String; var value: String }
   var hot: String?
   var tip: Tip?
+  /// Counts clicks on "more", so the stage redraws even while it isn't moving.
+  var turns = 0
   var cardOn = false
 }
 
@@ -38,6 +40,7 @@ struct Stage: View {
     let specs = Scenes.specs(model, page), cloths = page == .overview ? Scenes.cloths(model) : [:]
     let focus: String? = switch model.info { case .item(let id): id; case .ai(let id): "ai:" + id; case .tweak(let id): "tweak:" + id; case .startup(let id): "group:" + id; case .check(let id): "check:" + id; case .entry(let id): "entry:" + id; case .autopilot(let j): "job:" + j.rawValue; default: nil }
     let hot = show.hot
+    let _ = show.turns
     ZStack(alignment: .topLeading) {
       TimelineView(.animation(minimumInterval: 1.0 / 60, paused: !moving)) { tl in
        ZStack {
@@ -149,6 +152,7 @@ struct Stage: View {
   private func tap(_ p: CGPoint) {
     guard model.sheet == nil else { return }
     if model.page == .overview { if let pg = overCloth(p) { model.go(pg) }; return }
+    if Looks.on(model.page), Looks.hitMore(Scenes.toScene(p)) { Looks.turn(model.page); Sound.blip(300, 0.08, 600); return }
     guard let b = Scenes.hit(Play.shared.lastList, p) else { return }
     act(model, b.spec, box: b.box)
   }

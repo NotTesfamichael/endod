@@ -65,6 +65,26 @@ enum Look: String, CaseIterable, Identifiable {
     return h.finalize()
   }
   private static var more: Bit?
+  /// How many of the biggest things each page skips, after "more" was clicked. Clicking it shows the next group.
+  private static var skip: [Page: Int] = [:]
+  /// How many real things are on the stage now, and whether "more" leads back to the start.
+  private static var shownReal = 0, moreGoesBack = false
+  /// A new page or look starts again from the biggest.
+  private static var turnedOn: (Page, Look)?
+
+  /// Was the "more" tile or bubble clicked? `s` is in page space.
+  static func hitMore(_ s: CGPoint) -> Bool {
+    guard let m = more, m.al > 0.5, let x = m.px else { return false }; let y = m.py
+    if m.hitR > 0 { return hypot(x - s.x, y - s.y) < m.hitR }
+    return m.box?.contains(s) == true
+  }
+  /// Shows the next group of smaller things, or the biggest again after the last group.
+  static func turn(_ page: Page) {
+    skip[page] = moreGoesBack ? 0 : (skip[page] ?? 0) + max(1, shownReal)
+    turnedOn = (page, Play.shared.look)
+    layoutKey = nil
+    Show.shared.turns += 1
+  }
 
   // MARK: - Drawing
 
@@ -74,9 +94,16 @@ enum Look: String, CaseIterable, Identifiable {
     let biggest = live.map(\.spec.gb).max() ?? 0
     unit = biggest > 0 ? biggest * 0.12 : 1
     for b in live { notice(b, play, page) }
+    if let o = turnedOn, o != (page, play.look) { skip = [:]; turnedOn = nil }
+    // After "more" was clicked, the biggest things step aside for the next group.
+    var paged = live
+    if let n = skip[page], n > 0 {
+      if n < live.count { paged = Array(live.sorted { weight($0.spec) > weight($1.spec) }.dropFirst(n)) } else { skip[page] = 0 }
+    }
+    moreGoesBack = (skip[page] ?? 0) > 0
     switch play.look {
-    case .bubbles: bubbles(g, page, live, play, d, t)
-    case .blocks: blocks(g, page, live, play, d, t)
+    case .bubbles: bubbles(g, page, paged, play, d, t)
+    case .blocks: blocks(g, page, paged, play, d, t)
     }
     drawDrops(g, play)
   }
@@ -169,11 +196,19 @@ enum Look: String, CaseIterable, Identifiable {
   /// The things to draw, biggest first, with the smallest grouped into one "more" when there isn't room.
   private static func ordered(_ list: [Bit], keep: Int) -> [Bit] {
     let top = Array(list.sorted { weight($0.spec) > weight($1.spec) })
-    guard top.count > keep else { return top }
-    let rest = top.dropFirst(keep), gb = rest.reduce(0) { $0 + $1.spec.gb }
     let m = more ?? Bit(Spec(id: "more", name: ""))
-    m.spec = Spec(id: "more", name: "\(rest.count) more", sub: "", gb: gb, lock: true, group: "more")
     m.al = 1; m.grow = 1; more = m
+    guard top.count > keep else {
+      shownReal = top.count
+      // The last group: the tile leads back to the biggest.
+      guard moreGoesBack else { m.al = 0; return top }
+      // As big as the smallest thing beside it, so it has room for its words. It shows no size.
+      m.spec = Spec(id: "more", name: "Back to the biggest", sub: "back", gb: top.map(\.spec.gb).filter { $0 > 0 }.min() ?? 0, lock: true, group: "more")
+      return top + [m]
+    }
+    shownReal = keep
+    let rest = top.dropFirst(keep), gb = rest.reduce(0) { $0 + $1.spec.gb }
+    m.spec = Spec(id: "more", name: "\(rest.count) more", sub: "", gb: gb, lock: true, group: "more")
     return Array(top.prefix(keep)) + [m]
   }
 
@@ -271,7 +306,7 @@ enum Look: String, CaseIterable, Identifiable {
       let inHand = b.id == held?.id
       let x = body.x + shake(b, t), y = body.y + (play.still || inHand ? 0 : sin(t * 1.1 + Double(n) * 1.7) * 3)
       let r = radius(b, body, t) * (inHand ? 1.06 : 1)
-      b.px = x; b.py = y; b.hx = x; b.hy = y; b.hitR = b.id == "more" ? 0 : r; b.box = nil
+      b.px = x; b.py = y; b.hx = x; b.hy = y; b.hitR = r; b.box = nil
       guard r > 1 else { continue }
       let stay = b.id == "more" ? sand : b.spec.lock ? skipped : color(d, n)
       let fill = fill(b, stay)
@@ -280,7 +315,7 @@ enum Look: String, CaseIterable, Identifiable {
       g.restoreGState()
       let fs = body.r > 70 ? 15.5 : 12.5, f = fit(b.spec.name, fs, r * 1.66 - 14, 2)
       b.cut = f.cut
-      labels.append(Label(x: x, y: y, lines: f.lines, size: f.size, gb: b.id == "more" ? (b.spec.gb > 0.0005 ? size(Int64(b.spec.gb * 1e9)) : "") : value(b.spec), ink: ink(on: body3), halo: body3,
+      labels.append(Label(x: x, y: y, lines: f.lines, size: f.size, gb: b.id == "more" ? (b.spec.gb > 0.0005 && b.spec.sub != "back" ? size(Int64(b.spec.gb * 1e9)) : "") : value(b.spec), ink: ink(on: body3), halo: body3,
                           icon: b.id == "more" ? .none : icon(page, b.spec), alpha: b.al * (1 - b.g)))
     }
   }
@@ -556,7 +591,7 @@ enum Look: String, CaseIterable, Identifiable {
       let k = (1 + 0.03 * b.h + (inHand ? 0.04 : 0)) * popScale(b, t) * (1 - b.g)
       let w = base.width * k, h = base.height * k
       let r = CGRect(x: base.midX - w / 2 - 2 * b.h + shake(b, t), y: base.midY - h / 2 - 3 * b.h, width: w, height: h)
-      b.px = r.midX; b.py = r.midY; b.box = b.id == "more" ? nil : r; b.hitR = 0
+      b.px = r.midX; b.py = r.midY; b.box = r; b.hitR = 0
       guard w > 2 && h > 2 else { continue }
       let stay = b.id == "more" ? sand : b.spec.lock ? skipped : color(d, colourAt[b.id] ?? 0), fill = fill(b, stay)
       g.saveGState(); g.setAlpha(b.al * (1 - b.g * 0.6))
@@ -569,8 +604,8 @@ enum Look: String, CaseIterable, Identifiable {
       let small = tile.target.width < 120 || tile.target.height < 80
       let f = fit(b.spec.name, small ? 12.5 : 14.5, r.width - 20, 2)
       b.cut = f.cut
-      let sub = b.spec.lock && b.id != "more" ? "Open, skipped" : (tile.target.height > 120 && !small ? b.spec.sub : "")
-      labels.append(Label(x: r.minX + 10, y: r.minY + 8, lines: f.lines, size: f.size, gb: b.id == "more" ? (b.spec.gb > 0.0005 ? size(Int64(b.spec.gb * 1e9)) : "") : value(b.spec), ink: ink(on: fill), halo: nil,
+      let sub = b.id == "more" ? "" : b.spec.lock ? "Open, skipped" : (tile.target.height > 120 && !small ? b.spec.sub : "")
+      labels.append(Label(x: r.minX + 10, y: r.minY + 8, lines: f.lines, size: f.size, gb: b.id == "more" ? (b.spec.gb > 0.0005 && b.spec.sub != "back" ? size(Int64(b.spec.gb * 1e9)) : "") : value(b.spec), ink: ink(on: fill), halo: nil,
                           icon: .none, alpha: b.al * (1 - b.g), left: true, w: r.width - 20, sub: sub, sizeY: r.maxY - 10, sizeSize: small ? 13 : 19))
     }
   }

@@ -60,6 +60,11 @@ import SwiftUI
       if ProcessInfo.processInfo.environment["ENDOD_SHOTS_ONLY"] == "blocks" {
         let was = Play.shared.look; Play.shared.look = .blocks
         for p in Page.allCases.dropFirst() { model.go(p); await wait(1.5); snap("blocks-\(p.rawValue)") }
+        // "More" shows the next group, then leads back.
+        for look in Look.allCases {
+          Play.shared.look = look; model.go(.overview); await wait(0.5); model.go(.caches); await wait(1.5); snap("more-\(look.rawValue)-0")
+          for n in 1...3 { Looks.turn(.caches); await wait(1.2); snap("more-\(look.rawValue)-\(n)") }
+        }
         Play.shared.look = was; NSApp.terminate(nil)
       }
       await wait(3); snap("02-overview")
