@@ -30,6 +30,9 @@ tell application "Finder"
     set current view of container window to icon view
     set toolbar visible of container window to false
     set statusbar visible of container window to false
+    try
+      set pathbar visible of container window to false
+    end try
     set the bounds of container window to {200, 120, 840, 628}
     set opts to the icon view options of container window
     set arrangement of opts to not arranged
@@ -53,6 +56,8 @@ sleep 1
 # The volume icon goes in last: Finder drops it while laying out the window.
 /bin/cp build/Endod.icns "$mount/.VolumeIcon.icns"
 SetFile -a C "$mount" 2>/dev/null || true
+# Finder opens the window by itself when the disk image is opened.
+bless --folder "$mount" --openfolder "$mount" 2>/dev/null || true
 sync
 hdiutil detach -quiet "$mount" || { sleep 2; hdiutil detach -quiet -force "$mount"; }
 hdiutil convert $rw -format UDZO -imagekey zlib-level=9 -o build/Endod.dmg >/dev/null

@@ -53,18 +53,19 @@ func draw(scale: Double) -> Data {
   let title = NSFont.systemFont(ofSize: 26, weight: .black)
   let compressed = NSFont(descriptor: title.fontDescriptor.addingAttributes([.traits: [NSFontDescriptor.TraitKey.width: -0.4, .weight: NSFont.Weight.black]]), size: 26) ?? title
   text("DRAG ENDOD TO APPLICATIONS", 56, compressed, ink, kern: 0.5)
+  // The bottom 40 points stay empty: a Finder path bar, if shown, covers them.
   // Endod isn't signed by a known developer yet, so macOS stops it the first time. These are the steps that let it open.
   fill(ink, CGRect(x: 0, y: H - 166, width: W, height: 166))
-  text("IF MACOS SAYS ENDOD CAN'T BE OPENED", H - 152, NSFont.monospacedSystemFont(ofSize: 10.5, weight: .semibold), marigold, kern: 1.4)
+  text("IF MACOS SAYS ENDOD CAN'T BE OPENED", H - 156, NSFont.monospacedSystemFont(ofSize: 10.5, weight: .semibold), marigold, kern: 1.4)
   func step(_ n: String, _ s: String, _ y: Double) {
     let p = NSMutableParagraphStyle(); p.alignment = .left
     NSAttributedString(string: n, attributes: [.font: NSFont.monospacedSystemFont(ofSize: 13, weight: .bold), .foregroundColor: go]).draw(at: CGPoint(x: 56, y: y))
     NSAttributedString(string: s, attributes: [.font: NSFont.systemFont(ofSize: 13, weight: .medium), .foregroundColor: paper, .paragraphStyle: p]).draw(in: CGRect(x: 82, y: y, width: W - 120, height: 40))
   }
-  step("1", "Open Endod from Applications once, and click OK when macOS stops it.", H - 124)
-  step("2", "Open System Settings, then Privacy & Security. Scroll down to Security.", H - 98)
-  step("3", "Next to \u{201C}Endod was blocked\u{201D}, click Open Anyway, then Open. Only needed once.", H - 72)
-  text("Made by @NotTesfamichael · github.com/NotTesfamichael/endod", H - 38, NSFont.monospacedSystemFont(ofSize: 10, weight: .medium), rgb(0xcdb99a))
+  step("1", "Open Endod from Applications once, and click OK when macOS stops it.", H - 132)
+  step("2", "Open System Settings, then Privacy & Security. Scroll down to Security.", H - 108)
+  step("3", "Next to \u{201C}Endod was blocked\u{201D}, click Open Anyway, then Open. Only needed once.", H - 84)
+  text("Made by @NotTesfamichael · github.com/NotTesfamichael/endod", H - 56, NSFont.monospacedSystemFont(ofSize: 10, weight: .medium), rgb(0xcdb99a))
   NSGraphicsContext.restoreGraphicsState()
   _ = soft
   return rep.representation(using: .png, properties: [:])!
