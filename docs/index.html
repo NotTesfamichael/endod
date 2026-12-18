@@ -1,0 +1,565 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Endod: a free, open source Mac cleaner</title>
+<meta name="description" content="Endod is a free, open source Mac cleaner. It frees disk space from caches, node_modules and old apps, controls what runs in the background, and always shows exactly what it will do first.">
+<meta name="keywords" content="open source mac cleaner, free mac cleaner, mac cleaner, free up space on mac, macOS disk cleanup, clear caches mac, delete node_modules, uninstall mac apps, startup items mac, Xcode DerivedData cleanup, Homebrew cache">
+<meta name="author" content="NotTesfamichael">
+<meta name="theme-color" content="#f7ecd3">
+<link rel="canonical" href="https://nottesfamichael.github.io/endod/">
+<link rel="icon" type="image/png" href="favicon.png">
+<link rel="apple-touch-icon" href="images/icon.png">
+
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Endod">
+<meta property="og:title" content="Endod: a free, open source Mac cleaner">
+<meta property="og:description" content="Frees disk space, controls what runs in the background and changes hidden macOS settings. Shows exactly what it will do first. Free and MIT licensed.">
+<meta property="og:url" content="https://nottesfamichael.github.io/endod/">
+<meta property="og:image" content="https://nottesfamichael.github.io/endod/images/share.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Endod: a free, open source Mac cleaner">
+<meta name="twitter:description" content="Frees disk space, controls what runs in the background and shows exactly what it will do first.">
+<meta name="twitter:image" content="https://nottesfamichael.github.io/endod/images/share.jpg">
+
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "Endod",
+  "alternateName": "እንዶድ",
+  "description": "A free, open source Mac cleaner. Frees disk space, controls what runs in the background and changes hidden macOS settings, always showing what it will do first.",
+  "applicationCategory": "UtilitiesApplication",
+  "operatingSystem": "macOS 15 or later",
+  "processorRequirements": "Apple silicon or Intel",
+  "softwareVersion": "1.0.0",
+  "license": "https://opensource.org/licenses/MIT",
+  "isAccessibleForFree": true,
+  "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+  "downloadUrl": "https://github.com/NotTesfamichael/endod/releases/latest/download/Endod.dmg",
+  "codeRepository": "https://github.com/NotTesfamichael/endod",
+  "screenshot": "https://nottesfamichael.github.io/endod/images/overview.jpg",
+  "image": "https://nottesfamichael.github.io/endod/images/icon.png",
+  "url": "https://nottesfamichael.github.io/endod/",
+  "author": { "@type": "Person", "name": "NotTesfamichael", "url": "https://github.com/NotTesfamichael" }
+}
+</script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+    { "@type": "Question", "name": "Is Endod free?", "acceptedAnswer": { "@type": "Answer", "text": "Yes. Endod is free and open source under the MIT license. There is no paid version, account or subscription." } },
+    { "@type": "Question", "name": "Is Endod safe to use?", "acceptedAnswer": { "@type": "Answer", "text": "Endod starts in dry run, so nothing is removed until you turn it off. It shows every item before it acts, moves things to the Trash unless they are caches that rebuild, never follows links, refuses keychains and cloud folders, and asks for Touch ID or your password before changing your Mac." } },
+    { "@type": "Question", "name": "Does Endod work on Intel Macs?", "acceptedAnswer": { "@type": "Answer", "text": "Yes. The download is a universal app for Apple silicon and Intel Macs running macOS 15 or later. Separate Apple silicon and Intel builds are on the releases page too." } },
+    { "@type": "Question", "name": "Does Endod collect any data?", "acceptedAnswer": { "@type": "Answer", "text": "No. Endod has no network code, no accounts and no analytics. Everything stays on your Mac." } },
+    { "@type": "Question", "name": "Why does macOS say it can't check Endod?", "acceptedAnswer": { "@type": "Answer", "text": "Endod is signed on the build machine, not notarized by Apple. Open it once, then go to System Settings, Privacy and Security, and click Open Anyway." } }
+  ]
+}
+</script>
+
+<script>document.documentElement.className += " js"</script>
+<style>
+  :root { --ink:#2b1f1c; --soft:#6a564c; --paper:#f7ecd3; --paper2:#ebddb9; --paper3:#fbf4e2; --go:#ff5b35; --go2:#d9431f; --gold:#e3b25a; --cobalt:#3b4ba3; --forest:#3e6b3c; --teal:#4f9a92; --marigold:#e9b231; --purple:#7b5ea7 }
+  * { box-sizing:border-box }
+  html { -webkit-text-size-adjust:100%; scroll-behavior:smooth }
+  body { margin:0; background:var(--paper); color:var(--ink); font:17px/1.55 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", Arial, sans-serif; overflow-x:hidden }
+  a { color:inherit }
+  .wrap { max-width:1280px; margin:0 auto; padding:0 40px }
+  code, pre { font-family:ui-monospace, "SF Mono", Menlo, Consolas, monospace }
+  .display { font-family:"SF Pro Display", -apple-system, "Helvetica Neue", sans-serif; font-weight:900; text-transform:uppercase; letter-spacing:-.5px }
+
+  /* Header */
+  header { position:sticky; top:0; z-index:20; background:rgba(247,236,211,.9); backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px); border-bottom:3px solid transparent; transition:border-color .2s }
+  header.lined { border-bottom-color:var(--ink) }
+  .bar { display:flex; align-items:center; justify-content:space-between; height:76px }
+  .brand { display:flex; align-items:center; gap:10px; text-decoration:none }
+  .brand svg { width:52px; height:42px }
+  .brand b { font-size:26px; line-height:1 } .brand small { display:block; font-size:12px; opacity:.65; margin-top:3px }
+  nav { display:flex; align-items:center; gap:30px; font-weight:600; font-size:15px }
+  nav a { text-decoration:none } nav a:hover { text-decoration:underline }
+  nav .mini { background:var(--ink); color:var(--paper); padding:9px 14px; border:2px solid var(--ink) }
+  nav .mini:hover { background:var(--go); text-decoration:none }
+
+  /* Hero */
+  .hero { padding:64px 0 30px }
+  .hero-grid { display:grid; grid-template-columns:minmax(0, 1fr) minmax(0, 450px); gap:40px; align-items:center }
+  h1 { font-size:clamp(38px, 5vw, 70px); line-height:1; margin:0 0 14px }
+  h1 span { display:block; white-space:nowrap }
+  h1 .hl { color:var(--go) }
+  .ticks { display:grid; grid-template-columns:auto auto; gap:10px 34px; width:max-content; margin:0 0 34px; padding:0; list-style:none; font-size:18px }
+  .ticks li { display:flex; align-items:center; gap:10px }
+  .ticks svg { width:20px; height:20px; color:var(--forest); flex:none }
+  .buttons { display:flex; flex-wrap:wrap; gap:18px; align-items:center }
+  .btn { display:inline-flex; align-items:center; gap:10px; text-decoration:none; font:800 19px/1 -apple-system, "Helvetica Neue", sans-serif; padding:18px 28px; border:3px solid var(--ink); box-shadow:5px 5px 0 var(--ink); transition:transform .12s, box-shadow .12s, background .12s }
+  .btn:active { transform:translate(3px, 3px); box-shadow:2px 2px 0 var(--ink) }
+  .btn svg { width:20px; height:20px }
+  .btn.go { background:var(--go); color:#fff } .btn.go:hover { background:var(--go2) }
+  .btn.alt { background:var(--paper3) } .btn.alt:hover { background:#fff }
+  .meta { font-size:14px; color:var(--soft); margin-top:20px }
+  .meta a { font-weight:600 }
+
+  /* The scene: a little Mac window, the cat on top, junk floating out as soap bubbles */
+  .scene { position:relative; aspect-ratio:1 / 1; max-width:450px; width:100%; justify-self:end; margin-top:-20px; user-select:none; -webkit-user-select:none }
+  .disc { position:absolute; inset:6%; border-radius:50%; background:var(--paper2); border:3px solid var(--ink) }
+  .disc::after { content:""; position:absolute; inset:7%; border-radius:50%; border:3px dashed rgba(43,31,28,.18) }
+  .mac { position:absolute; left:17%; right:17%; top:47%; height:36%; background:var(--paper3); border:4px solid var(--ink); box-shadow:8px 8px 0 var(--ink); border-radius:8px; overflow:hidden }
+  .mac .top { height:22px; border-bottom:3px solid var(--ink); display:flex; gap:6px; align-items:center; padding:0 8px; background:var(--paper2) }
+  .mac .top i { width:9px; height:9px; border-radius:50%; border:2px solid var(--ink) }
+  .mac .meter { position:absolute; left:12%; right:12%; bottom:20%; height:18px; border:3px solid var(--ink); background:var(--paper) }
+  .mac .meter b { position:absolute; inset:0 auto 0 0; width:88%; background:var(--go); transition:width .5s cubic-bezier(.2,.8,.2,1) }
+  .mac .label { position:absolute; left:12%; bottom:calc(20% + 26px); font:800 13px ui-monospace, Menlo, monospace; letter-spacing:1px }
+  .scene .cat { position:absolute; left:28%; width:44%; top:21.5%; overflow:visible; cursor:pointer; transform-origin:50% 100%; transition:transform .2s }
+  .scene .cat:hover { transform:translateY(-3px) }
+  .scene .cat.boing { animation:boing .5s cubic-bezier(.3,1.6,.5,1) }
+  @keyframes boing { 0% { transform:scale(1, 1) } 30% { transform:scale(1.08, .9) } 60% { transform:scale(.96, 1.06) translateY(-8px) } 100% { transform:none } }
+  .say { position:absolute; left:58%; top:9%; max-width:210px; background:#fff; border:3px solid var(--ink); box-shadow:4px 4px 0 var(--ink); padding:9px 13px; font-weight:700; font-size:15px; line-height:1.3; opacity:0; transform:translateY(8px) scale(.9); transition:opacity .2s, transform .25s cubic-bezier(.3,1.5,.5,1); pointer-events:none }
+  .say::after { content:""; position:absolute; left:18px; bottom:-12px; width:16px; height:16px; background:#fff; border-right:3px solid var(--ink); border-bottom:3px solid var(--ink); transform:rotate(45deg) }
+  .say.on { opacity:1; transform:none }
+  .bubble { position:absolute; border-radius:50%; cursor:pointer; display:grid; place-items:center; text-align:center; font:700 11px/1.15 ui-monospace, Menlo, monospace; color:var(--ink); padding:8px; overflow:hidden;
+    background:radial-gradient(circle at 32% 28%, rgba(255,255,255,.95) 0 9%, rgba(255,255,255,0) 10%), radial-gradient(circle at 50% 50%, rgba(255,255,255,.15) 55%, var(--tint) 100%);
+    border:2.5px solid rgba(43,31,28,.65); box-shadow:inset -6px -8px 14px rgba(0,0,0,.08), inset 4px 6px 12px rgba(255,255,255,.6); will-change:transform }
+  .bubble:hover { border-color:var(--ink) }
+  .pop { position:absolute; pointer-events:none; font:900 18px/1 -apple-system, sans-serif; color:var(--go); animation:rise 1s ease-out forwards; white-space:nowrap }
+  @keyframes rise { to { transform:translateY(-50px); opacity:0 } }
+  .drop { position:absolute; width:7px; height:7px; border-radius:50%; background:rgba(255,255,255,.9); border:2px solid rgba(43,31,28,.55); pointer-events:none }
+  .tally { position:absolute; left:0; right:0; bottom:1%; text-align:center; font:700 13px ui-monospace, Menlo, monospace; color:var(--soft) }
+
+  /* The cat drawing, used in the header, the scene and the footer */
+  .cat { --fur:var(--ink); --eye:#fffaf0 }
+  .cat .fur { fill:var(--fur) } .cat .eye { fill:var(--eye) } .cat .line { stroke:var(--fur); fill:none; stroke-linecap:round }
+  .cat .inner { stroke:var(--eye); fill:none; stroke-linecap:round; opacity:.85 }
+  .cat .pupils { transition:transform .2s ease-out }
+  .cat .lids { transform-box:fill-box; transform-origin:50% 0; transform:scaleY(0); animation:blink 4.8s 1.4s infinite both }
+  .cat .earL, .cat .earR { transform-box:fill-box; transform-origin:50% 100% }
+  .cat.twitch .earL { animation:flick .45s } .cat.twitch .earR { animation:flick .45s .08s reverse }
+  @keyframes flick { 40% { transform:rotate(-9deg) } 70% { transform:rotate(4deg) } }
+  @keyframes blink { 0%, 94%, 100% { transform:scaleY(0) } 97% { transform:scaleY(1) } }
+  .cat.wide .pupils circle.fur { transform-box:fill-box; transform-origin:center; transform:scale(1.18) }
+
+  /* The big picture that lies down as you scroll */
+  .stage { perspective:1400px; margin:10px 0 110px }
+  .tilt { transform-origin:50% 0; transform:rotateX(calc(var(--p, 1) * 22deg)) scale(calc(1 - var(--p, 1) * .06)); border:4px solid var(--ink); box-shadow:10px 10px 0 var(--ink); line-height:0; background:var(--paper3); will-change:transform }
+  .tilt img { width:100%; height:auto }
+
+  /* Numbers */
+  .nums { display:grid; grid-template-columns:repeat(4, 1fr); gap:0; border:3px solid var(--ink); margin:0 0 120px; background:var(--paper3) }
+  .nums div { padding:26px 22px; border-right:3px solid var(--ink) } .nums div:last-child { border-right:0 }
+  .nums b { display:block; font-size:44px; line-height:1 } .nums span { color:var(--soft); font-size:15px }
+
+  /* Feature rows */
+  h2 { font-size:clamp(32px, 3.6vw, 48px); line-height:1.05; margin:0 0 16px }
+  .eyebrow { font:800 12px ui-monospace, Menlo, monospace; letter-spacing:2px; color:var(--go); margin:0 0 12px }
+  .row { display:grid; grid-template-columns:1fr 1.25fr; gap:70px; align-items:center; margin:0 0 130px }
+  .row.flip .words { order:2 }
+  .row p { color:var(--soft); font-size:18px; margin:0 0 16px; max-width:30em }
+  .row .joke { color:var(--ink); font-weight:600; border-left:4px solid var(--gold); padding-left:14px }
+  .pic { border:3px solid var(--ink); box-shadow:8px 8px 0 var(--ink); line-height:0; background:var(--paper3) }
+  .pic img { width:100%; height:auto }
+  .pile { position:relative; aspect-ratio:12 / 8; border:3px solid var(--ink); box-shadow:8px 8px 0 var(--ink); background:var(--paper3); overflow:hidden }
+  .pile span { position:absolute; left:var(--x); top:-40px; font:700 15px ui-monospace, Menlo, monospace; background:var(--paper); border:3px solid var(--ink); padding:6px 11px; box-shadow:3px 3px 0 var(--ink); animation:fall 5.6s var(--d) infinite cubic-bezier(.5,0,.8,.6) }
+  @keyframes fall { 0% { top:-40px; transform:rotate(-6deg); opacity:1 } 60% { top:66%; transform:rotate(9deg); opacity:1 } 70%, 100% { top:74%; transform:rotate(14deg) scale(.4); opacity:0 } }
+  .tub { position:absolute; left:6%; right:6%; bottom:-28%; height:52%; border-radius:50% 50% 0 0 / 34% 34% 0 0; background:var(--teal); border:4px solid var(--ink) }
+  .tub b { position:absolute; left:0; right:0; top:22%; text-align:center; font:900 22px/1 ui-monospace, Menlo, monospace; letter-spacing:4px; color:var(--paper3) }
+  .tub i { position:absolute; top:-18px; width:34px; height:34px; border-radius:50%; border:3px solid var(--ink); background:radial-gradient(circle at 32% 30%, #fff 0 14%, rgba(255,255,255,.6) 15% 50%, rgba(79,154,146,.35)); animation:foam 2.4s infinite ease-in-out }
+  .tub i:nth-child(1) { left:6% } .tub i:nth-child(2) { left:26%; width:44px; height:44px; top:-26px; animation-delay:.4s } .tub i:nth-child(3) { left:48%; animation-delay:.9s } .tub i:nth-child(4) { left:68%; width:48px; height:48px; top:-28px; animation-delay:.2s } .tub i:nth-child(5) { left:86%; animation-delay:1.3s }
+  @keyframes foam { 50% { transform:translateY(-10px) scale(1.08) } }
+  .chips { display:flex; flex-wrap:wrap; gap:8px; margin:6px 0 0; padding:0; list-style:none }
+  .chips li { font:700 12.5px ui-monospace, Menlo, monospace; border:2px solid var(--ink); padding:4px 9px; background:var(--paper3) }
+
+  /* Reveal on scroll */
+  .js .rv { opacity:0; transform:translateY(46px); transition:opacity .8s cubic-bezier(.2,.8,.2,1), transform .8s cubic-bezier(.2,.8,.2,1) }
+  .js .rv.l { transform:translateX(-60px) } .js .rv.r { transform:translateX(60px) }
+  .js .rv.in { opacity:1; transform:none }
+
+  /* Safety */
+  .safe { background:var(--ink); color:var(--paper); padding:90px 0; margin:0 0 120px }
+  .safe h2 { color:var(--paper) } .safe .sub { color:#cdb99a; max-width:36em; font-size:18px; margin:0 0 40px }
+  .rules { display:grid; grid-template-columns:repeat(3, 1fr); gap:18px }
+  .rule { border:3px solid var(--paper); padding:22px; background:#1f1613; transition:transform .2s, box-shadow .2s }
+  .rule:hover { transform:translate(-3px, -3px); box-shadow:6px 6px 0 var(--go) }
+  .rule b { display:block; font-size:18px; margin:0 0 6px } .rule span { color:#cdb99a; font-size:15px }
+
+  /* Terminal */
+  .term { background:var(--ink); color:var(--paper); border:3px solid var(--ink); box-shadow:8px 8px 0 rgba(0,0,0,.25); font:14.5px/1.75 ui-monospace, "SF Mono", Menlo, monospace; min-height:330px }
+  .term .tb { background:#1f1613; padding:9px 12px; display:flex; gap:7px } .term .tb i { width:11px; height:11px; border-radius:50%; background:#6a564c }
+  .term pre { margin:0; padding:18px 22px; white-space:pre-wrap; font:inherit }
+  .term .c { color:#cdb99a } .term .p { color:var(--go) } .term .g { color:var(--gold) }
+  .caret { display:inline-block; width:9px; height:17px; background:var(--go); vertical-align:-3px; animation:caret 1s steps(1) infinite }
+  @keyframes caret { 50% { opacity:0 } }
+
+  /* Install */
+  .two { display:grid; grid-template-columns:1fr 1fr; gap:60px; align-items:start; margin:0 0 120px }
+  ol.steps { padding:0; margin:0; list-style:none; counter-reset:s }
+  ol.steps li { counter-increment:s; position:relative; padding:0 0 18px 52px; font-size:17px }
+  ol.steps li::before { content:counter(s); position:absolute; left:0; top:-3px; width:34px; height:34px; display:grid; place-items:center; font-weight:900; background:var(--gold); border:3px solid var(--ink) }
+  .code { background:var(--ink); color:var(--paper); padding:20px 22px; font:14.5px/1.75 ui-monospace, Menlo, monospace; white-space:pre; overflow-x:auto; border:3px solid var(--ink) }
+  .code .p { color:var(--go) }
+  .sub { color:var(--soft); margin:0 0 26px }
+
+  /* Questions */
+  details { background:var(--paper3); border:3px solid var(--ink); margin:0 0 12px; transition:box-shadow .15s }
+  details[open] { box-shadow:5px 5px 0 var(--ink) }
+  summary { font-weight:700; cursor:pointer; padding:16px 20px; list-style:none; display:flex; justify-content:space-between; gap:20px }
+  summary::-webkit-details-marker { display:none }
+  summary::after { content:"+"; font-weight:900; font-size:22px; line-height:1; transition:transform .2s }
+  details[open] summary::after { transform:rotate(45deg) }
+  details p { margin:0; padding:0 20px 18px; color:var(--soft) }
+
+  /* Last call and footer */
+  .last { text-align:center; padding:40px 0 0; position:relative }
+  .last h2 { margin-bottom:26px }
+  .last .cat { width:200px; display:block; margin:40px auto 0 }
+  .sill { height:14px; background:var(--ink); border-radius:3px; max-width:240px; margin:-3px auto 0 }
+  footer { border-top:3px solid var(--ink); margin-top:0; padding:26px 0 40px; font-size:14px; color:var(--soft); display:flex; flex-wrap:wrap; gap:8px 24px; justify-content:space-between }
+  footer a { font-weight:600; color:var(--ink) }
+
+  @media (max-width:980px) {
+    .wrap { padding:0 22px }
+    .hero { padding-top:28px } .hero-grid { grid-template-columns:1fr }
+    .scene { max-width:420px; justify-self:center; margin-top:0 }
+    h1 span { white-space:normal }
+    .row, .two { grid-template-columns:1fr; gap:34px; margin-bottom:90px } .row.flip .words { order:0 }
+    .rules { grid-template-columns:1fr 1fr } .nums { grid-template-columns:1fr 1fr } .nums div:nth-child(2) { border-right:0 } .nums div:nth-child(-n+2) { border-bottom:3px solid var(--ink) }
+    nav .hide { display:none }
+  }
+  @media (max-width:560px) { .rules { grid-template-columns:1fr } .ticks { grid-template-columns:1fr } .nums b { font-size:34px } nav { gap:16px } }
+  @media (prefers-reduced-motion:reduce) {
+    .pile span, .tub i { animation:none } .pile span { top:auto; bottom:52%; }
+    html { scroll-behavior:auto }
+    .rv { opacity:1; transform:none; transition:none } .tilt { transform:none }
+    .cat .lids, .caret { animation:none } .bubble { display:none }
+  }
+</style>
+</head>
+<body>
+<header id="top">
+  <div class="wrap bar">
+    <a class="brand" href="./" aria-label="Endod home">
+      <svg class="cat" viewBox="40 14 320 276" aria-hidden="true"></svg>
+      <div><b class="display">Endod</b><small>እንዶድ</small></div>
+    </a>
+    <nav>
+      <a class="hide" href="#features">Features</a>
+      <a class="hide" href="#safety">Safety</a>
+      <a class="hide" href="#install">Install</a>
+      <a href="https://github.com/NotTesfamichael/endod">GitHub</a>
+      <a class="mini" href="https://github.com/NotTesfamichael/endod/releases/latest/download/Endod.dmg">Download</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+<div class="wrap">
+<section class="hero">
+    <h1 class="display"><span>A free, open source</span><span class="hl">Mac cleaner</span></h1>
+  <div class="hero-grid">
+  <div>
+    <ul class="ticks">
+      <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5l5 5L20 6.5"/></svg>Less junk</li>
+      <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5l5 5L20 6.5"/></svg>Shows you first</li>
+      <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5l5 5L20 6.5"/></svg>More space</li>
+      <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5l5 5L20 6.5"/></svg>No tracking, ever</li>
+    </ul>
+    <div class="buttons">
+      <a class="btn go" id="get" href="https://github.com/NotTesfamichael/endod/releases/latest/download/Endod.dmg">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v13M6 11l6 6 6-6M4 21h16"/></svg>Free download</a>
+      <a class="btn alt" href="https://github.com/NotTesfamichael/endod">
+        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5a12 12 0 0 0-3.8 23.4c.6.1.8-.3.8-.6v-2c-3.3.7-4-1.6-4-1.6-.6-1.4-1.4-1.8-1.4-1.8-1.1-.8.1-.7.1-.7 1.2.1 1.9 1.2 1.9 1.2 1.1 1.9 2.9 1.3 3.6 1 .1-.8.4-1.3.8-1.6-2.7-.3-5.5-1.3-5.5-6 0-1.3.5-2.4 1.2-3.2-.1-.3-.5-1.5.1-3.2 0 0 1-.3 3.3 1.2a11.5 11.5 0 0 1 6 0C17.3 4.7 18.3 5 18.3 5c.7 1.7.3 2.9.1 3.2.8.8 1.2 1.9 1.2 3.2 0 4.6-2.8 5.6-5.5 5.9.4.4.8 1.1.8 2.2v3.3c0 .3.2.7.8.6A12 12 0 0 0 12 .5z"/></svg>Star on GitHub</a>
+    </div>
+    <p class="meta">Version 1.0.0 for macOS 15 or later, Apple silicon and Intel. MIT license.<br>
+      Also as separate builds for <a href="https://github.com/NotTesfamichael/endod/releases/latest/download/Endod-AppleSilicon.zip">Apple silicon</a> and <a href="https://github.com/NotTesfamichael/endod/releases/latest/download/Endod-Intel.zip">Intel</a>.</p>
+  </div>
+
+  <div class="scene" id="scene" aria-label="The Endod cat sitting on a Mac while junk floats away as soap bubbles. Click a bubble to pop it.">
+    <div class="disc"></div>
+    <div class="mac"><div class="top"><i></i><i></i><i></i></div><div class="label" id="full">DISK 88% FULL</div><div class="meter"><b id="meter"></b></div></div>
+    <svg class="cat" id="hero-cat" viewBox="40 14 320 276" role="img" aria-label="The Endod cat"></svg>
+    <div class="say" id="say">Pop a bubble. Go on.</div>
+    <div class="tally" id="tally">Click the bubbles</div>
+  </div>
+  </div>
+</section>
+
+<div class="stage"><div class="tilt" id="tilt"><img src="images/overview.jpg" width="1200" height="760" alt="Endod's Overview page: woven cloths show how much space each part of the Mac can give back"></div></div>
+
+<div class="nums rv">
+  <div><b data-count="300000" data-fmt="k">0</b><span>files read in under a second</span></div>
+  <div><b data-count="45">0</b><span>hidden macOS settings, each one undoable</span></div>
+  <div><b data-count="0" data-suffix=" bytes">0</b><span>sent anywhere. There is no network code.</span></div>
+  <div><b data-count="100" data-suffix="%">0</b><span>free. No Pro version to unlock.</span></div>
+</div>
+
+<section id="features">
+  <div class="row">
+    <div class="words rv l">
+      <p class="eyebrow">CACHES</p>
+      <h2 class="display">Caches that grow back</h2>
+      <p>npm, pnpm, Yarn, Bun, pip, uv, Go, Maven, Homebrew, Xcode, browsers and apps. Endod uses each tool's own clean command where there is one, and skips a cache while its app is open.</p>
+      <p class="joke">They grow back. That's the point. You'll be back.</p>
+    </div>
+    <div class="pic rv r"><img src="images/caches.jpg" width="1200" height="760" loading="lazy" alt="Endod's Caches page: caches as bubbles sized by how much space they take"></div>
+  </div>
+
+  <div class="row flip">
+    <div class="words rv r">
+      <p class="eyebrow">PROJECTS AND FILES</p>
+      <h2 class="display">Where did 40 GB go?</h2>
+      <p>Every <code>node_modules</code>, build folder and DerivedData, by project, with when you last touched it. Big files, exact copies and old downloads, plus a map of what fills any folder.</p>
+      <p class="joke">Mostly node_modules. It's always node_modules.</p>
+      <ul class="chips"><li>node_modules</li><li>DerivedData</li><li>.build</li><li>target</li><li>old .dmg files</li><li>copy (2) of copy.mov</li></ul>
+    </div>
+    <div class="pile rv l" aria-hidden="true">
+      <span style="--x:8%;--d:0s">node_modules</span><span style="--x:46%;--d:.7s">DerivedData</span><span style="--x:24%;--d:1.4s">.build</span>
+      <span style="--x:58%;--d:2.1s">node_modules</span><span style="--x:12%;--d:2.8s">old .dmg</span><span style="--x:40%;--d:3.5s">copy (2).mov</span>
+      <span style="--x:62%;--d:4.2s">target</span><span style="--x:20%;--d:4.9s">node_modules</span>
+      <div class="tub"><i></i><i></i><i></i><i></i><i></i><b>WASHING</b></div>
+    </div>
+  </div>
+
+  <div class="row">
+    <div class="words rv l">
+      <p class="eyebrow">APPS</p>
+      <h2 class="display">Uninstall the whole app</h2>
+      <p>An app leaves settings, data and helpers all over your Library. Endod finds them, asks the app to quit, and lets you choose: Move to Trash, or Delete permanently to get the space back now.</p>
+      <p class="joke">Files that only look related are shown, never chosen for you.</p>
+    </div>
+    <div class="pic rv r"><img src="images/uninstall.jpg" width="1200" height="760" loading="lazy" alt="Endod asking whether to move an app to the Trash or delete it permanently"></div>
+  </div>
+
+  <div class="row flip">
+    <div class="words rv r">
+      <p class="eyebrow">STARTUP, SECURITY, TWEAKS, AI</p>
+      <h2 class="display">Control this Mac</h2>
+      <p>See what starts at login and runs in the background, and turn it off. Check FileVault, the firewall and Gatekeeper. Flip 45 hard-to-find settings, or Apple Intelligence and its models. The old value is saved first, so everything can go back.</p>
+      <p class="joke">It reads your security settings. It never reads your keys.</p>
+    </div>
+    <div class="pic rv l"><img src="images/tweaks.jpg" width="1200" height="760" loading="lazy" alt="Endod's Tweaks page: hidden macOS settings as bubbles"></div>
+  </div>
+</section>
+</div>
+
+<section class="safe" id="safety">
+  <div class="wrap">
+    <p class="eyebrow">SAFE BY DEFAULT</p>
+    <h2 class="display rv">A careful cat</h2>
+    <p class="sub rv">Most cats knock things off the table for fun. Endod only knocks off what you pointed at, and it aims for the Trash.</p>
+    <div class="rules">
+      <div class="rule rv"><b>Dry run first</b><span>Nothing is removed until you turn dry run off. The command needs --run.</span></div>
+      <div class="rule rv"><b>Shows every item</b><span>You see each file before anything happens, and a receipt of what really did.</span></div>
+      <div class="rule rv"><b>Trash, not gone</b><span>Things go to the Trash and History can put them back. Only caches that rebuild are deleted.</span></div>
+      <div class="rule rv"><b>No links followed</b><span>Paths are checked again just before acting, through open folder handles.</span></div>
+      <div class="rule rv"><b>Hands off</b><span>Keychains, keys, cloud folders and your home folder itself are always refused.</span></div>
+      <div class="rule rv"><b>Asks first</b><span>Touch ID or your password before it changes your Mac. Apps are asked to quit, never forced.</span></div>
+    </div>
+  </div>
+</section>
+
+<div class="wrap">
+<section class="two" id="cli">
+  <div class="rv l">
+    <p class="eyebrow">THE COMMAND</p>
+    <h2 class="display">From the terminal too</h2>
+    <p class="sub">The app comes with the <code>endod</code> command. It starts in dry run as well: add <code>--run</code> to change anything.</p>
+  </div>
+  <div class="term rv r" id="term"><div class="tb"><i></i><i></i><i></i></div><pre id="typed"></pre></div>
+</section>
+
+<section class="two" id="install">
+  <div class="rv">
+    <p class="eyebrow">INSTALL</p>
+    <h2 class="display">Two minutes, once</h2>
+    <p class="sub">Endod isn't notarized by Apple, so macOS asks once before it opens.</p>
+    <ol class="steps">
+      <li>Download <a href="https://github.com/NotTesfamichael/endod/releases/latest/download/Endod.dmg">Endod.dmg</a>, open it and drag Endod to Applications.</li>
+      <li>Open Endod. macOS says it can't check it. Click <b>Done</b>.</li>
+      <li>Open <b>System Settings › Privacy &amp; Security</b>, scroll down and click <b>Open Anyway</b>.</li>
+      <li>Open Endod again. Dry run is on, so look around freely.</li>
+    </ol>
+  </div>
+  <div class="rv">
+    <p class="eyebrow">OR BUILD IT</p>
+    <h2 class="display">Read every line</h2>
+    <p class="sub">Swift and SwiftUI, no third-party packages. Needs Xcode or the Command Line Tools.</p>
+    <div class="code"><span class="p">$</span> git clone https://github.com/NotTesfamichael/endod
+<span class="p">$</span> cd endod
+<span class="p">$</span> swift test
+<span class="p">$</span> scripts/build-app.sh
+<span class="p">$</span> open build/Endod.app</div>
+  </div>
+</section>
+
+<section id="faq" style="margin-bottom:110px">
+  <p class="eyebrow">QUESTIONS</p>
+  <h2 class="display rv">Asked and answered</h2>
+  <p class="sub">Something else? <a href="https://github.com/NotTesfamichael/endod/issues">Open an issue</a>.</p>
+  <details><summary>Is Endod really free?</summary><p>Yes. It's open source under the MIT license. No paid version, no account, no subscription, no "your Mac has 4,000 problems" pop-ups.</p></details>
+  <details><summary>Is it safe?</summary><p>It starts in dry run and shows every item before it acts. Most things go to the Trash, where History can put them back. It never follows links, refuses keychains and cloud folders, and asks for Touch ID or your password before changing your Mac.</p></details>
+  <details><summary>Does it work on Intel Macs?</summary><p>Yes. The download is a universal app for Apple silicon and Intel Macs on macOS 15 or later. Separate builds for each are on the releases page.</p></details>
+  <details><summary>Does it collect any data?</summary><p>No. Endod has no network code, no accounts and no analytics. Everything stays on your Mac.</p></details>
+  <details><summary>Why a cat?</summary><p>Cats clean themselves all day and judge everyone else's mess. It felt right.</p></details>
+  <details><summary>What does the name mean?</summary><p>Endod (እንዶድ) is the Ethiopian soapberry. Its berries have washed clothes for generations.</p></details>
+  <details><summary>Can I help?</summary><p>Please do. Issues and pull requests are welcome. Start with <a href="https://github.com/NotTesfamichael/endod/blob/main/CONTRIBUTING.md">CONTRIBUTING.md</a>.</p></details>
+</section>
+
+<section class="last">
+  <h2 class="display rv">Your Mac could use a wash</h2>
+  <a class="btn go" href="https://github.com/NotTesfamichael/endod/releases/latest/download/Endod.dmg"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v13M6 11l6 6 6-6M4 21h16"/></svg>Free download</a>
+  <svg class="cat" viewBox="40 14 320 276" aria-hidden="true"></svg>
+  <div class="sill"></div>
+</section>
+</div>
+</main>
+
+<div class="wrap">
+<footer>
+  <span>Made by <a href="https://github.com/NotTesfamichael">@NotTesfamichael</a></span>
+  <span><a href="https://github.com/NotTesfamichael/endod">Source on GitHub</a> · <a href="https://github.com/NotTesfamichael/endod/blob/main/LICENSE">MIT license</a> · <a href="https://github.com/NotTesfamichael/endod/issues">Report a problem</a></span>
+</footer>
+</div>
+
+<script>
+(function () {
+  var still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // The cat, drawn once and put in every svg.cat.
+  var fringe = 'M128.0 78.0 l-2.1 -5.0 M132.3 76.6 l2.1 -8.2 M136.6 75.3 l1.4 -11.4 M140.9 74.1 l0.7 -6.6 M145.2 73.0 l0.0 -9.8 M149.5 71.9 l-0.7 -5.0 M153.8 70.9 l-1.4 -8.2 M158.1 70.1 l-2.1 -11.4 M162.4 69.3 l2.1 -6.6 M166.7 68.6 l1.4 -9.8 M171.0 67.9 l0.7 -5.0 M175.3 67.4 l0.0 -8.2 M179.6 67.0 l-0.7 -11.4 M183.9 66.6 l-1.4 -6.6 M188.2 66.3 l-2.1 -9.8 M192.5 66.1 l2.1 -5.0 M196.8 66.0 l1.4 -8.2 M201.1 66.0 l0.7 -11.4 M205.4 66.1 l0.0 -6.6 M209.7 66.2 l-0.7 -9.8 M214.0 66.5 l-1.4 -5.0 M218.3 66.8 l-2.1 -8.2 M222.6 67.2 l2.1 -11.4 M226.9 67.7 l1.4 -6.6 M231.2 68.3 l0.7 -9.8 M235.5 68.9 l0.0 -5.0 M239.8 69.7 l-0.7 -8.2 M244.1 70.5 l-1.4 -11.4 M248.4 71.4 l-2.1 -6.6 M252.7 72.4 l2.1 -9.8 M257.0 73.5 l1.4 -5.0 M261.3 74.7 l0.7 -8.2 M265.6 76.0 l0.0 -11.4 M269.9 77.3 l-0.7 -6.6 M274.2 78.7 l-1.4 -9.8';
+  var CAT = '<g class="earL"><path class="fur" d="M70 214 C64 160 70 118 92 88 L106 26 C108 18 116 17 121 22 L170 66 Z"/><path class="inner" stroke-width="2.2" d="M104 74 q8 -2 18 4 M100 88 q10 -3 22 4 M98 102 q10 -2 18 3"/></g>' +
+    '<g class="earR"><path class="fur" d="M330 214 C336 160 330 118 308 88 L294 26 C292 18 284 17 279 22 L230 66 Z"/><path class="inner" stroke-width="2.2" d="M296 74 q-8 -2 -18 4 M300 88 q-10 -3 -22 4 M302 102 q-10 -2 -18 3"/></g>' +
+    '<path class="fur" d="M72 214 C66 150 96 64 200 62 C304 64 334 150 328 214 Z"/><path class="line" stroke-width="2.2" d="' + fringe + '"/>' +
+    '<path class="line" stroke-width="2.2" d="M72 196 l-8 -4 M71 186 l-9 -2 M330 186 l9 -2 M329 196 l8 -4"/>' +
+    '<circle class="eye" cx="150" cy="176" r="35"/><circle class="eye" cx="250" cy="176" r="35"/>' +
+    '<g class="pupils"><circle class="fur" cx="150" cy="178" r="24"/><circle class="fur" cx="250" cy="178" r="24"/><circle class="eye" cx="160" cy="168" r="7"/><circle class="eye" cx="260" cy="168" r="7"/><circle class="eye" cx="141" cy="189" r="2.6"/><circle class="eye" cx="241" cy="189" r="2.6"/></g>' +
+    '<g class="lids"><circle class="fur" cx="150" cy="176" r="37"/><circle class="fur" cx="250" cy="176" r="37"/></g>' +
+    '<path class="eye" d="M200 226 C190 216 178 206 184 196 C189 188 198 190 200 197 C202 190 211 188 216 196 C222 206 210 216 200 226 Z"/>' +
+    '<path class="line" stroke-width="3.6" d="M200 226 v14 q-6 12 -18 8 M200 240 q6 12 18 8"/>' +
+    '<path class="line" stroke-width="3" d="M150 232 L40 224 M150 242 L48 256 M156 252 L70 288"/><path class="line" stroke-width="3" d="M250 232 L360 224 M250 242 L352 256 M244 252 L330 288"/>';
+  var cats = [].slice.call(document.querySelectorAll('svg.cat'));
+  cats.forEach(function (s) { s.innerHTML = CAT; });
+
+  // Their eyes follow the pointer.
+  addEventListener('pointermove', function (e) {
+    cats.forEach(function (s) {
+      var r = s.getBoundingClientRect(); if (r.bottom < 0 || r.top > innerHeight) return;
+      var cx = r.left + r.width / 2, cy = r.top + r.height * .55;
+      var a = Math.atan2(e.clientY - cy, e.clientX - cx), d = Math.min(1, Math.hypot(e.clientX - cx, e.clientY - cy) / 260);
+      s.querySelector('.pupils').style.transform = 'translate(' + (Math.cos(a) * 10 * d).toFixed(1) + 'px,' + (Math.sin(a) * 8 * d).toFixed(1) + 'px)';
+    });
+  }, { passive: true });
+
+  // The header gets a line once you scroll.
+  var head = document.getElementById('top');
+  function onScroll() {
+    head.classList.toggle('lined', scrollY > 10);
+    var t = document.getElementById('tilt'), r = t.getBoundingClientRect();
+    var p = Math.max(0, Math.min(1, (r.top - innerHeight * .18) / (innerHeight * .62)));
+    t.style.setProperty('--p', still ? 0 : p.toFixed(3));
+  }
+  addEventListener('scroll', onScroll, { passive: true }); onScroll();
+
+  // Things slide in as they come into view. Numbers count up.
+  function count(el) {
+    var end = +el.dataset.count, suf = el.dataset.suffix || '', k = el.dataset.fmt === 'k', t0 = performance.now();
+    function show(v) { el.textContent = (k ? Math.round(v / 1000) + 'k' : Math.round(v).toLocaleString()) + suf; }
+    if (still || end === 0) { show(end); return; }
+    (function step(now) { var q = Math.min(1, (now - t0) / 1400), e = 1 - Math.pow(1 - q, 3); show(end * e); if (q < 1) requestAnimationFrame(step); })(t0);
+  }
+  var seen = new IntersectionObserver(function (es) {
+    es.forEach(function (e) {
+      if (!e.isIntersecting) return;
+      e.target.classList.add('in'); seen.unobserve(e.target);
+      e.target.querySelectorAll('[data-count]').forEach(count);
+      if (e.target.id === 'term') type();
+    });
+  }, { threshold: .18 });
+  document.querySelectorAll('.rv, #term').forEach(function (el, i) { el.style.transitionDelay = (el.classList.contains('rule') ? (i % 3) * 90 : 0) + 'ms'; seen.observe(el); });
+
+  // The terminal types itself.
+  var lines = [['c', '# what can go'], ['p', 'endod scan'], ['g', '  44.7 GB  Caches       28 items'], ['g', '  17.9 GB  Projects     node_modules, mostly'], ['c', '# clean caches with their own tools'], ['p', 'endod gc npm pnpm gobuild --run'], ['g', '  Cleaned 15.6 GB. Nothing else was touched.'], ['c', '# changed your mind?'], ['p', 'endod log'], ['p', 'endod revert 1 --run']];
+  var typed = false;
+  function type() {
+    if (typed) return; typed = true;
+    var out = document.getElementById('typed'), html = '', li = 0, ci = 0;
+    function esc(s) { return s.replace(/&/g, '&amp;').replace(/</g, '&lt;'); }
+    if (still) { out.innerHTML = lines.map(function (l) { return l[0] === 'p' ? '<span class="p">$</span> ' + esc(l[1]) : '<span class="' + l[0] + '">' + esc(l[1]) + '</span>'; }).join('\n'); return; }
+    (function tick() {
+      if (li >= lines.length) { out.innerHTML = html + '<span class="p">$</span> <span class="caret"></span>'; return; }
+      var l = lines[li];
+      if (l[0] !== 'p') { html += '<span class="' + l[0] + '">' + esc(l[1]) + '</span>\n'; li++; out.innerHTML = html; return setTimeout(tick, 260); }
+      ci++;
+      out.innerHTML = html + '<span class="p">$</span> ' + esc(l[1].slice(0, ci)) + '<span class="caret"></span>';
+      if (ci >= l[1].length) { html += '<span class="p">$</span> ' + esc(l[1]) + '\n'; li++; ci = 0; return setTimeout(tick, 380); }
+      setTimeout(tick, 34 + Math.random() * 40);
+    })();
+  }
+
+  // The scene: junk floats out of the Mac as soap bubbles. Pop them.
+  var scene = document.getElementById('scene'), cat = document.getElementById('hero-cat'), say = document.getElementById('say');
+  var meter = document.getElementById('meter'), full = document.getElementById('full'), tally = document.getElementById('tally');
+  var junk = [['node_modules', 2.4], ['DerivedData', 6.1], ['.DS_Store', 0.001], ['Go cache', 3.2], ['old .dmg', 1.1], ['npm cache', 1.7], ['copy (2).mov', 0.9], ['Homebrew', 2.2], ['pip cache', 0.4], ['logs', 0.2], ['node_modules (again)', 1.9], ['Xcode sims', 4.8]];
+  var tints = ['rgba(255,91,53,.55)', 'rgba(59,75,163,.5)', 'rgba(62,107,60,.5)', 'rgba(233,178,49,.6)', 'rgba(123,94,167,.5)', 'rgba(79,154,146,.55)'];
+  var quips = ['Mrrp.', 'Pop a bubble. Go on.', 'node_modules again? Classic.', 'I only push things into the Trash.', 'Dry run is on. I\'m just looking.', 'That one was mostly cache.', 'Purr. Much lighter.', 'Washed with soapberries.', 'Don\'t touch my keychain.'];
+  var bubbles = [], popped = 0, freed = 0, next = 0, last = performance.now(), sayTimer;
+  function talk(s) { say.textContent = s; say.classList.add('on'); clearTimeout(sayTimer); sayTimer = setTimeout(function () { say.classList.remove('on'); }, 2200); }
+  function blow() {
+    var j = junk[next++ % junk.length], el = document.createElement('div'), W = scene.clientWidth;
+    var r = (38 + Math.min(34, j[1] * 6)) * W / 560;
+    el.className = 'bubble'; el.textContent = j[0]; el.style.setProperty('--tint', tints[next % tints.length]);
+    el.style.width = el.style.height = (r * 2) + 'px'; el.style.fontSize = Math.max(6.5, Math.min(r / 3.2, r * 2.15 / Math.max(6, j[0].length))) + "px";
+    scene.appendChild(el);
+    var b = { el: el, r: r, x: W * (.3 + Math.random() * .4), y: W * .62, vy: -(18 + Math.random() * 16) * W / 560, ph: Math.random() * 6, size: j[1], name: j[0] };
+    el.addEventListener('pointerdown', function (e) { e.preventDefault(); pop(b); });
+    bubbles.push(b);
+  }
+  function pop(b) {
+    if (b.gone) return; b.gone = true; b.el.remove();
+    var cx = b.x, cy = b.y;
+    for (var i = 0; i < 10; i++) {
+      var d = document.createElement('div'), a = i / 10 * Math.PI * 2, s = b.r * (.9 + Math.random() * .6);
+      d.className = 'drop'; d.style.left = cx + 'px'; d.style.top = cy + 'px'; scene.appendChild(d);
+      d.animate([{ transform: 'translate(-50%,-50%)', opacity: 1 }, { transform: 'translate(calc(-50% + ' + (Math.cos(a) * s) + 'px), calc(-50% + ' + (Math.sin(a) * s + 30) + 'px)) scale(.4)', opacity: 0 }], { duration: 600, easing: 'cubic-bezier(.2,.8,.3,1)' }).onfinish = d.remove.bind(d);
+    }
+    var t = document.createElement('div'); t.className = 'pop'; t.textContent = b.size < .01 ? '+4 KB' : '+' + b.size.toFixed(1) + ' GB';
+    t.style.left = (cx - 30) + 'px'; t.style.top = (cy - 10) + 'px'; scene.appendChild(t); setTimeout(t.remove.bind(t), 1000);
+    popped++; freed += b.size;
+    var pct = Math.max(31, 88 - freed * 1.6); meter.style.width = pct + '%'; full.textContent = 'DISK ' + Math.round(pct) + '% FULL';
+    tally.textContent = 'You popped ' + freed.toFixed(1) + ' GB of pretend junk. Endod does the real thing.';
+    if (b.name === '.DS_Store') talk('That was 4 KB. Proud of you.');
+    else if (popped === 1) talk('Nice. Like that.'); else if (popped % 4 === 0) talk(quips[(popped / 4) % quips.length | 0]);
+    if (pct <= 31 && !scene.dataset.done) { scene.dataset.done = 1; talk('Spotless. Now try it on your real Mac.'); }
+  }
+  function frame(now) {
+    var dt = Math.min(.05, (now - last) / 1000); last = now;
+    if (now > (frame.nextBlow || 0) && bubbles.length < 7) { blow(); frame.nextBlow = now + 900 + Math.random() * 900; }
+    bubbles = bubbles.filter(function (b) {
+      if (b.gone) return false;
+      b.y += b.vy * dt; b.ph += dt * 1.6;
+      var x = b.x + Math.sin(b.ph) * 14, w = 1 + Math.sin(b.ph * 1.7) * .03;
+      b.el.style.transform = 'translate(' + (x - b.r) + 'px,' + (b.y - b.r) + 'px) scale(' + w + ',' + (2 - w) + ')';
+      if (b.y < -b.r) { b.el.remove(); return false; }
+      return true;
+    });
+    if (!document.hidden) requestAnimationFrame(frame); else setTimeout(function () { last = performance.now(); requestAnimationFrame(frame); }, 400);
+  }
+  if (!still) { blow(); requestAnimationFrame(frame); }
+
+  // Poke the cat.
+  var q = 0;
+  cat.addEventListener('click', function () {
+    cat.classList.remove('boing', 'twitch'); void cat.getBBox(); cat.classList.add('boing', 'twitch');
+    talk(quips[q++ % quips.length]);
+  });
+  setInterval(function () { if (!still) { cats.forEach(function (c) { c.classList.remove('twitch'); void c.getBBox(); if (Math.random() < .5) c.classList.add('twitch'); }); } }, 3800);
+
+  // She gets excited about the download button.
+  document.querySelectorAll('.btn.go').forEach(function (b) {
+    b.addEventListener('pointerenter', function () { cats.forEach(function (c) { c.classList.add('wide'); }); if (b.id === 'get') talk('Yes. That one.'); });
+    b.addEventListener('pointerleave', function () { cats.forEach(function (c) { c.classList.remove('wide'); }); });
+  });
+})();
+</script>
+</body>
+</html>

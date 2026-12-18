@@ -156,6 +156,8 @@ import SwiftUI
     #endif
     // Pages change at once, with no fade: it's quicker, and nothing has to draw twice.
     var now = Transaction(); now.disablesAnimations = true
+    // Sizes popping up belong to the page they came from.
+    Play.shared.pops.removeAll()
     withTransaction(now) { self.page = page; info = nil }
   }
   func show(_ info: Info) { withAnimation(.smoothly) { self.info = self.info == info ? nil : info } }
