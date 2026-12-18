@@ -11,6 +11,9 @@ import SwiftUI
   /// The pages that hang as cloths on the Overview, left to right.
   static let hang: [Page] = [.guardian, .startup, .apps, .files, .ai, .caches, .projects]
 
+  /// From window space (already moved left by the sidebar) into page space.
+  static func pageSpace(_ g: CGContext) { g.translateBy(x: OX + 216, y: OY); g.scaleBy(x: SX, y: SX); g.translateBy(x: -X, y: -Y) }
+
   /// From page space to the window.
   static func toWin(_ x: Double, _ y: Double) -> CGPoint { CGPoint(x: (x - X) * SX + OX + 216, y: (y - Y) * SX + OY) }
   static func toScene(_ p: CGPoint) -> CGPoint { CGPoint(x: (p.x - 216 - OX) / SX + X, y: (p.y - OY) / SX + Y) }
@@ -63,14 +66,51 @@ import SwiftUI
 
   // MARK: - Drawing
 
-  static func text(_ g: CGContext, _ s: String, _ x: Double, _ y: Double, size: Double, weight: NSFont.Weight = .heavy, mono: Bool = false, color: RGB, center: Bool = true, width: Double = 400) {
-    NSGraphicsContext.saveGraphicsState()
-    NSGraphicsContext.current = NSGraphicsContext(cgContext: g, flipped: true)
+  /// Draws one line of text, cut short with "…" past `width`. `y` is a little below the baseline, as before.
+  /// With `halo`, a thin outline in that colour goes under the letters so they read on any background.
+  /// Lines are laid out once and kept, so drawing the same words every frame costs almost nothing.
+  static func text(_ g: CGContext, _ s: String, _ x: Double, _ y: Double, size: Double, weight: NSFont.Weight = .heavy, mono: Bool = false, color: RGB, center: Bool = true, width: Double = 400, halo: RGB? = nil) {
+    guard !s.isEmpty, let set = lineSet(s, size, weight, mono, color, width, halo) else { return }
+    let x0 = center ? x - set.width / 2 : x, base = y - size * 0.95 + set.ascent
+    g.saveGState()
+    g.textMatrix = CGAffineTransform(scaleX: 1, y: -1)
+    g.setLineJoin(.round)
+    // The outline is the word filled in the halo colour, a step away in eight directions: filled letters are cached by macOS.
+    if let h = set.halo {
+      let d = 1.3
+      for (dx, dy) in [(d, 0.0), (-d, 0), (0, d), (0, -d), (d * 0.7, d * 0.7), (-d * 0.7, d * 0.7), (d * 0.7, -d * 0.7), (-d * 0.7, -d * 0.7)] {
+        g.textPosition = CGPoint(x: x0 + dx, y: base + dy); CTLineDraw(h, g)
+      }
+    }
+    g.textPosition = CGPoint(x: x0, y: base); CTLineDraw(set.line, g)
+    g.restoreGState()
+  }
+
+  private struct LineSet { let line: CTLine; let halo: CTLine?; let width: Double; let ascent: Double }
+  private static var lineSets: [String: LineSet] = [:]
+  private static func lineSet(_ s: String, _ size: Double, _ weight: NSFont.Weight, _ mono: Bool, _ color: RGB, _ width: Double, _ halo: RGB?) -> LineSet? {
+    // Colours in small steps, so a colour that's changing makes only a few entries.
+    func q(_ c: RGB) -> String { "\(Int(c.r * 40)),\(Int(c.g * 40)),\(Int(c.b * 40))" }
+    let key = "\(s)|\(size)|\(weight.rawValue)|\(mono)|\(q(color))|\(halo.map(q) ?? "")|\(Int(width))"
+    if let hit = lineSets[key] { return hit }
+    if lineSets.count > 800 { lineSets.removeAll() }
     let font = mono ? NSFont.monospacedSystemFont(ofSize: size, weight: weight) : NSFont.systemFont(ofSize: size, weight: weight)
-    let style = NSMutableParagraphStyle(); style.alignment = center ? .center : .left; style.lineBreakMode = .byTruncatingTail
-    let a = NSAttributedString(string: s, attributes: [.font: font, .foregroundColor: NSColor(srgbRed: color.r, green: color.g, blue: color.b, alpha: 1), .paragraphStyle: style])
-    a.draw(in: CGRect(x: center ? x - width / 2 : x, y: y - size * 0.95, width: width, height: size * 1.4))
-    NSGraphicsContext.restoreGraphicsState()
+    func make(_ attrs: [NSAttributedString.Key: Any]) -> CTLine {
+      var line = CTLineCreateWithAttributedString(NSAttributedString(string: s, attributes: attrs))
+      if CTLineGetTypographicBounds(line, nil, nil, nil) > width {
+        let dots = CTLineCreateWithAttributedString(NSAttributedString(string: "…", attributes: attrs))
+        line = CTLineCreateTruncatedLine(line, width, .end, dots) ?? line
+      }
+      return line
+    }
+    let ink = NSColor(srgbRed: color.r, green: color.g, blue: color.b, alpha: 1)
+    let line = make([.font: font, .foregroundColor: ink])
+    let outline = halo.map { h in
+      make([.font: font, .foregroundColor: NSColor(srgbRed: h.r, green: h.g, blue: h.b, alpha: 1)])
+    }
+    let set = LineSet(line: line, halo: outline, width: CTLineGetTypographicBounds(line, nil, nil, nil), ascent: font.ascender)
+    lineSets[key] = set
+    return set
   }
 
   private static func easeBack(_ u: Double) -> Double { 1 + 2.4 * pow(u - 1, 3) + 1.4 * pow(u - 1, 2) }
@@ -108,9 +148,10 @@ import SwiftUI
     g.translateBy(x: -216, y: 0)
     g.setLineJoin(.round); g.setLineCap(.butt)
     g.saveGState()
-    let ent = cl((play.t - play.pageAt) / 0.95)
-    if ent < 1 && !play.still { enter(g, page, ent) }
-    if page == .overview { overview(g, cloths, play, d, t) } else {
+    Looks.labels = []
+    if page == .overview { overview(g, cloths, play, d, t) } else if Looks.on(page) {
+      g.saveGState(); pageSpace(g); Looks.draw(g, page, list, play, d, t); g.restoreGState()
+    } else {
       g.saveGState(); g.translateBy(x: OX + 216, y: OY); g.scaleBy(x: SX, y: SX); g.translateBy(x: -X, y: -Y)
       switch page {
       case .caches: caches(g, list, play, d, t)
@@ -230,7 +271,7 @@ import SwiftUI
     cloth.set(list.filter { !$0.gone || $0.g < 1 }, dress: d, sizes: true)
     let vis = Double(cloth.rows.filter { $0.bit.map { $0.g < 1 } ?? true }.count)
     cloth.c = mix(cloth.c, min(11, 520 / max(1, vis)), play.still ? 1 : 0.08)
-    let drop = -640 * pow(1 - cl((play.t - play.pageAt) * 1.6), 3)
+    let drop = 0.0
     let th = cloth.hang(g, x: X, w: W, c: cloth.c, t: t, y0: 74 + drop, still: play.still, go: Ink.go)
     g.round(CGRect(x: X - 16, y: 66 + drop, width: W + 32, height: 11), 5, RGB(0x5e3122))
     if th != nil || play.ball > 0.05 { ball(g, X + W - 70, Y + H - 30, th, play) }

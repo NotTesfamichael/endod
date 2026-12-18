@@ -43,6 +43,8 @@ public struct Cleaner {
   public var dry = true
   public var history: History = .shared
   public var base = home
+  /// Uninstalls delete for good instead of leaving the app in the Trash. The person chooses this each time; it can't be undone.
+  public var forever = false
   /// Asks the person before an app is uninstalled. Replaced in tests.
   public var approve: (String) -> Bool = Approval.ask
   public init(dry: Bool = true) { self.dry = dry }
@@ -56,7 +58,8 @@ public struct Cleaner {
     }
     // Uninstalling always asks first. Apps with system files ask through macOS's administrator prompt instead.
     let apps = items.filter { $0.removesApp && !$0.needsPassword && $0.locked == nil }
-    if !dry, !apps.isEmpty, !approve(apps.count == 1 ? "uninstall \(apps[0].name)" : "uninstall \(plural(apps.count, "app"))") {
+    let how = forever ? " and delete it for good" : ""
+    if !dry, !apps.isEmpty, !approve(apps.count == 1 ? "uninstall \(apps[0].name)\(how)" : "uninstall \(plural(apps.count, "app"))\(how)") {
       receipt.lines = items.map { .init(id: $0.id, name: $0.name, bytes: 0, outcome: .skipped("You didn't confirm, so nothing changed"), trashed: false) }
       return receipt
     }
@@ -65,7 +68,7 @@ public struct Cleaner {
       if stop() { break }
       progress(item, i)
       let (bytes, outcome) = one(item, live)
-      receipt.lines.append(.init(id: item.id, name: item.name, bytes: bytes, outcome: outcome, trashed: item.method == .trash))
+      receipt.lines.append(.init(id: item.id, name: item.name, bytes: bytes, outcome: outcome, trashed: item.method == .trash && !(forever && item.removesApp)))
       done(receipt.lines.last!)
     }
     receipt.gained = max(0, Disk.free() - before)
@@ -93,7 +96,7 @@ public struct Cleaner {
       if [.trash, .emptyTrash, .oldLogs].contains(item.method) == false, item.method != .snapshots, let app = Safety.openBy(item.paths) {
         return (0, .skipped("\(app) is using it"))
       }
-      if dry, item.removesApp { return (item.bytes, .done("Would be uninstalled, \(plural(item.paths.count, "item")) to the Trash")) }
+      if dry, item.removesApp { return (item.bytes, .done(forever ? "Would be uninstalled and deleted for good" : "Would be uninstalled, \(plural(item.paths.count, "item")) to the Trash")) }
       if dry { return (item.bytes, .done(item.method == .trash ? "Would go to the Trash" : "Would be deleted")) }
       return try act(item, live)
     } catch { return (0, .failed(error.localizedDescription)) }
@@ -147,6 +150,14 @@ public struct Cleaner {
       let gone = Set(moved.map(\.from))
       bytes = item.pieces.isEmpty ? item.bytes : item.pieces.filter { gone.contains($0.path) }.reduce(0) { $0 + $1.bytes }
       note = item.removesApp ? "Uninstalled, \(plural(moved.count, "item")) in the Trash" : "Moved to the Trash"
+      if forever && item.removesApp {
+        // It went to the Trash by the usual checked route; now just those items are deleted from there.
+        live(Live(step: "Deleting for good", bytes: 0))
+        let left = erase(moved)
+        // Whatever couldn't be deleted is still in the Trash, so History can still put that part back.
+        entry.kind = left.isEmpty ? .cleaned : .trashed; entry.moved = left
+        note = left.isEmpty ? "Uninstalled and deleted for good" : "Uninstalled. \(plural(moved.count - left.count, "item")) deleted for good, \(plural(left.count, "item")) still in the Trash"
+      }
       if !problems.isEmpty { note += ". \(plural(problems.count, "file")) stayed: \(problems[0])" }
     }
     entry.bytes = bytes
@@ -213,6 +224,25 @@ public struct Cleaner {
     }
     guard !moved.isEmpty else { throw Problem(problems.first ?? "It's already gone.") }
     return (moved, problems)
+  }
+
+  /// Deletes items this uninstall just moved into the Trash. Returns the ones that are still there.
+  /// Files Endod moved itself are deleted through open handles; files that needed an administrator to move
+  /// are deleted with the same approval, and only from inside the Trash.
+  private func erase(_ moved: [Moved]) -> [Moved] {
+    let trash = home + "/.Trash/"
+    var left: [Moved] = [], admin: [Moved] = []
+    for m in moved {
+      guard m.to.hasPrefix(trash), !m.to.dropFirst(trash.count).contains("/") else { left.append(m); continue }
+      if m.asAdmin { admin.append(m); continue }
+      if let out = try? Remover.erase(m.to), out.failed == 0 { continue }
+      left.append(m)
+    }
+    if !admin.isEmpty {
+      _ = Shell.admin(admin.map { ["/bin/rm", "-rf", "--", $0.to] }, reason: "Endod wants to delete the app it just uninstalled.")
+      left += admin.filter { var info = stat(); return lstat($0.to, &info) == 0 }
+    }
+    return left
   }
 
   private func measure(_ paths: [String]) -> Int64 { paths.reduce(0) { $0 + Apps.fileSize($1) } }

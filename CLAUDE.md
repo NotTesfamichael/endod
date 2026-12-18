@@ -28,7 +28,7 @@ Everything here is written for Endod. Don't copy code, text, icons or artwork fr
 3. Links are never followed. Paths are checked again immediately before deleting, and deleting uses open folder handles, not path strings.
 4. Keys, keychains, cloud folders, and the home and Library folders themselves are always refused.
 5. A cache is skipped while its app is running or one of its files is open.
-6. A tool's own clean command is preferred. Caches that rebuild are deleted; everything else goes to the Trash.
+6. A tool's own clean command is preferred. Caches that rebuild are deleted; everything else goes to the Trash. The one exception: when uninstalling, the person may choose Delete permanently instead of Move to Trash. It goes to the Trash by the usual checked route first, then only those items are deleted from there, and it says it can't be undone.
 7. Autopilot never empties the Trash and only cleans caches the user chose.
 8. Cloud files that aren't downloaded are never downloaded by a scan.
 9. The old value of a setting is saved before it changes. If it can't be saved, nothing changes.

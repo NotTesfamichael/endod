@@ -2,7 +2,7 @@
 // swift scripts/dmg-background.swift <folder>  writes background.png and background@2x.png there.
 import AppKit
 
-let W = 640.0, H = 400.0
+let W = 640.0, H = 480.0
 func rgb(_ h: Int) -> NSColor { NSColor(srgbRed: Double(h >> 16 & 255) / 255, green: Double(h >> 8 & 255) / 255, blue: Double(h & 255) / 255, alpha: 1) }
 let paper = rgb(0xf7ecd3), paper3 = rgb(0xfbf4e2), ink = rgb(0x2b1f1c), soft = rgb(0x6a564c), go = rgb(0xff5b35), marigold = rgb(0xe9b231), forest = rgb(0x3e6b3c), cobalt = rgb(0x3b4ba3), teal = rgb(0x4f9a92)
 
@@ -53,9 +53,18 @@ func draw(scale: Double) -> Data {
   let title = NSFont.systemFont(ofSize: 26, weight: .black)
   let compressed = NSFont(descriptor: title.fontDescriptor.addingAttributes([.traits: [NSFontDescriptor.TraitKey.width: -0.4, .weight: NSFont.Weight.black]]), size: 26) ?? title
   text("DRAG ENDOD TO APPLICATIONS", 56, compressed, ink, kern: 0.5)
-  fill(ink, CGRect(x: 0, y: H - 74, width: W, height: 74))
-  text("FIRST TIME", H - 62, NSFont.monospacedSystemFont(ofSize: 10.5, weight: .semibold), marigold, kern: 1.4)
-  text("Control-click Endod in Applications and choose Open, then Open again.", H - 44, .systemFont(ofSize: 13, weight: .medium), paper)
+  // Endod isn't signed by a known developer yet, so macOS stops it the first time. These are the steps that let it open.
+  fill(ink, CGRect(x: 0, y: H - 166, width: W, height: 166))
+  text("IF MACOS SAYS ENDOD CAN'T BE OPENED", H - 152, NSFont.monospacedSystemFont(ofSize: 10.5, weight: .semibold), marigold, kern: 1.4)
+  func step(_ n: String, _ s: String, _ y: Double) {
+    let p = NSMutableParagraphStyle(); p.alignment = .left
+    NSAttributedString(string: n, attributes: [.font: NSFont.monospacedSystemFont(ofSize: 13, weight: .bold), .foregroundColor: go]).draw(at: CGPoint(x: 56, y: y))
+    NSAttributedString(string: s, attributes: [.font: NSFont.systemFont(ofSize: 13, weight: .medium), .foregroundColor: paper, .paragraphStyle: p]).draw(in: CGRect(x: 82, y: y, width: W - 120, height: 40))
+  }
+  step("1", "Open Endod from Applications once, and click OK when macOS stops it.", H - 124)
+  step("2", "Open System Settings, then Privacy & Security. Scroll down to Security.", H - 98)
+  step("3", "Next to \u{201C}Endod was blocked\u{201D}, click Open Anyway, then Open. Only needed once.", H - 72)
+  text("Made by @NotTesfamichael · github.com/NotTesfamichael/endod", H - 38, NSFont.monospacedSystemFont(ofSize: 10, weight: .medium), rgb(0xcdb99a))
   NSGraphicsContext.restoreGraphicsState()
   _ = soft
   return rep.representation(using: .png, properties: [:])!

@@ -30,6 +30,12 @@ struct Spec: Equatable {
   var sized: Bool { !sw && gb > 0 }
 }
 
+extension Spec.Act {
+  /// A Security check, or a History entry.
+  var isCheck: Bool { if case .check = self { return true }; return false }
+  var isEntry: Bool { if case .entry = self { return true }; return false }
+}
+
 /// One thing on the stage, with the numbers that move it.
 /// a = chosen, g = being removed, o = on or fixed, h = pointed at, al = how visible.
 @MainActor final class Bit {
@@ -42,6 +48,10 @@ struct Spec: Equatable {
   /// How far the new color has been sewn in, from the middle out.
   var sew = 1.0
   var lastSel: Bool
+  /// Bubbles and Blocks: when it last popped or shook, what it was last drawn as, and whether its name had to be shortened.
+  var popT = -9.0, nopeT = -9.0
+  var lastPick: Bool?
+  var cut = false
   var lastOn: Bool
   init(_ s: Spec) { id = s.id; spec = s; a = s.sel && !s.ok ? 1 : 0; o = s.target; lastSel = s.sel; lastOn = s.on }
 }
@@ -57,6 +67,9 @@ struct Spec: Equatable {
   var len = 300.0, x = 0.0, c = 6.0
   /// How many rows are woven so far, and how many plain rows were knitted while the scan was still reading.
   var knit = 0.0, ghost = 0.0, lastT = 0.0
+  /// How far down the colours have reached. Rows knitted plain while the scan was reading take their colours
+  /// in a quick wave from the top once the facts arrive, while the shuttle carries on below.
+  var dye = 0.0
   /// Where the shuttle is this frame, if the cloth is being woven.
   var shuttleAt: CGPoint?
   let name: String
@@ -98,17 +111,19 @@ struct Spec: Equatable {
     va = (va - a * 0.006) * 0.972; a += va; vb = (vb - b * 0.018) * 0.965; b += vb
     let dt = min(0.05, max(0, t - lastT)); lastT = t
     let real = Double(rows.count), plain = Double(Cloth.plain)
-    if !knits || still { knit = real; ghost = loading && !still ? 0 : ghost; if still { ghost = 0 } }
+    if !knits || still { knit = real; dye = real; ghost = 0 }
     else if loading {
       // The scan is still reading: knit the top, then keep knitting plain rows until the facts arrive.
-      knit = min(plain, real, knit + dt * 24)
+      knit = min(plain, real, knit + dt * 24); dye = knit
       if knit >= min(plain, real) { ghost = min(70, ghost + dt * (2.8 + Double(name.count % 4) * 0.45)) }
     } else {
+      // The facts arrived: the shuttle goes on from where it was, so it all reads as one piece of knitting.
+      if ghost > 0 { knit = max(knit, min(real, plain + ghost)); ghost = 0 }
       knit = min(real, knit + dt * max(24, real / 2.2))
-      if knit >= real { ghost = max(max(0, real - plain), ghost - dt * 40) }
+      dye = min(knit, dye + dt * 90)
     }
     let front = Int((plain + ghost).rounded(.up))
-    let drawn = !knits ? rows.count : loading ? max(Int(min(plain, real)), front) : max(rows.count, front)
+    let drawn = !knits ? rows.count : loading ? max(Int(min(plain, real)), front) : min(rows.count, Int(knit.rounded(.up)))
     var length = 0.0; for n in 0..<drawn { length += n < rows.count && Double(n) < max(knit.rounded(.up), plain) ? rows[n].h * c : c }
     var shuttle: (x: Double, y: Double, right: Bool, from: Double)?
     func sway(_ y: Double) -> Double {
@@ -120,9 +135,9 @@ struct Spec: Equatable {
     _ = total
     for n in 0..<drawn {
       // Rows the shuttle hasn't reached yet are plain undyed weave.
-      if n >= rows.count || (knits && Double(n) >= knit.rounded(.up) && Double(n) >= plain) {
-        let dx = sway(y), yy = y0 + y, xx = x + dx, front = plain + ghost
-        let u = loading && Double(n) + 1 > front ? cl(front - Double(n)) : 1
+      if n >= rows.count || (knits && Double(n) >= dye.rounded(.up) && Double(n) >= plain) {
+        let dx = sway(y), yy = y0 + y, xx = x + dx, front = loading ? plain + ghost : knit
+        let u = Double(n) + 1 > front ? cl(front - Double(n)) : 1
         if u <= 0 { continue }
         let right = n % 2 == 1
         g.setFillColor(red: 1, green: 1, blue: 1, alpha: 1)
@@ -167,7 +182,7 @@ struct Spec: Equatable {
     }
     shuttleAt = shuttle.map { CGPoint(x: $0.x, y: $0.y) }
     if let s = shuttle { drawShuttle(g, s, c: c, w: w, y0: y0, length: length, sway: sway(length)) }
-    if !knits || (!loading && knit >= real && ghost <= max(0, real - plain) + 0.5) {
+    if !knits || (!loading && knit >= real) {
       let e = sway(length), f0 = (va + vb) * 4
       g.setStrokeColor(red: 0xf3 / 255.0, green: 0xe6 / 255.0, blue: 0xc8 / 255.0, alpha: 1); g.setLineWidth(max(1.4, c * 0.2)); g.beginPath()
       var q = 3.0
@@ -229,8 +244,12 @@ struct Card {
   private var last = 0.0
   var dt = 1.0 / 60
   var mouse = CGPoint(x: -99, y: -99)
+  /// Where the pointer is anywhere in the window, and when it last moved. The cat watches it.
+  var pointer = CGPoint(x: 600, y: 380), pointerAt = 0.0
   var drag = 0.0
   var still = false
+  /// How the pages that free space are drawn.
+  var look = Look(rawValue: UserDefaults.standard.string(forKey: "look") ?? "") ?? .bubbles
   var bits: [String: Bit] = [:]
   var lastList: [Bit] = []
   var pageAt = -9.0

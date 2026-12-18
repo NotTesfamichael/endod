@@ -63,13 +63,24 @@ public enum Approval {
     return answer.yes
   }
 
+  /// The shell line that runs `script` fully as root. An approved command starts with only its effective user as root;
+  /// some tools (the firewall's, for one) also check the real user and refuse. Perl, which ships with macOS, sets both
+  /// and then runs the same fixed line. Without Perl it runs as before.
+  static func rootLine(_ script: String) -> String {
+    let q = Shell.quote(script)
+    // Taint mode is on here anyway (the two users differ), so it's asked for always: the same rules in tests and for real.
+    // It needs a fixed PATH and a checked argument before it will run anything.
+    let perl = "$ENV{PATH} = \"/usr/bin:/bin:/usr/sbin:/sbin\"; delete @ENV{qw(IFS CDPATH ENV BASH_ENV)}; my ($s) = $ARGV[0] =~ /\\A(.*)\\z/s; $< = $>; $( = $); exec \"/bin/sh\", \"-c\", $s"
+    return "if [ -x /usr/bin/perl ]; then /usr/bin/perl -T -e '\(perl)' \(q); else /bin/sh -c \(q); fi"
+  }
+
   /// Runs one shell line as administrator with an approval already given. Nil when this way isn't available.
   static func runAsAdmin(_ script: String, with ref: AuthorizationRef) -> Shell.Result? {
     typealias Execute = @convention(c) (AuthorizationRef, UnsafePointer<CChar>, AuthorizationFlags, UnsafePointer<UnsafeMutablePointer<CChar>?>, UnsafeMutablePointer<UnsafeMutablePointer<FILE>?>?) -> OSStatus
     guard let symbol = dlsym(dlopen(nil, RTLD_NOW), "AuthorizationExecuteWithPrivileges") else { return nil }
     let execute = unsafeBitCast(symbol, to: Execute.self)
     // The exit status is printed last, because this way of running gives no other way to read it.
-    let line = "( \(script) ) 2>&1; echo \"__endod_status=$?\""
+    let line = "( \(rootLine(script)) ) 2>&1; echo \"__endod_status=$?\""
     var pipe: UnsafeMutablePointer<FILE>?
     let status: OSStatus = "-c".withCString { flag in
       line.withCString { body in

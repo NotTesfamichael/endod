@@ -165,6 +165,28 @@ enum Remover {
     out.failed += 1
   }
 
+  /// Deletes one file or folder, and everything inside it, through open handles. Links are deleted, never followed.
+  static func erase(_ path: String) throws -> Outcome {
+    let parent = open(path.folder, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)
+    guard parent >= 0 else { throw Problem("macOS won't let Endod open \(path.folder.tilde): \(String(cString: strerror(errno))).") }
+    defer { close(parent) }
+    let name = path.fileName
+    var info = stat(), out = Outcome()
+    guard fstatat(parent, name, &info, AT_SYMLINK_NOFOLLOW) == 0 else { throw Problem("\(path.tilde) is already gone.") }
+    if info.st_mode & S_IFMT == S_IFDIR {
+      let child = openat(parent, name, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)
+      guard child >= 0 else { throw Problem("macOS won't let Endod open \(path.tilde): \(String(cString: strerror(errno))).") }
+      if info.st_mode & S_IWUSR == 0 { fchmod(child, info.st_mode & 0o7777 | S_IRWXU) }
+      clear(child, device: info.st_dev, keep: nil, live: { _ in }, &out)
+      close(child)
+      if unlinkat(parent, name, AT_REMOVEDIR) != 0, errno != ENOENT { fail(&out) }
+    } else if unlinkat(parent, name, 0) == 0 {
+      out.files += 1
+      if info.st_nlink <= 1 { out.bytes += Int64(info.st_blocks) * 512 }
+    } else if errno != ENOENT { fail(&out) }
+    return out
+  }
+
   /// Moves one item to the Trash and returns where it went.
   static func trash(_ path: String) throws -> String {
     var result: NSURL?

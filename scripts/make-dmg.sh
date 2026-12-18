@@ -30,7 +30,7 @@ tell application "Finder"
     set current view of container window to icon view
     set toolbar visible of container window to false
     set statusbar visible of container window to false
-    set the bounds of container window to {200, 120, 840, 548}
+    set the bounds of container window to {200, 120, 840, 628}
     set opts to the icon view options of container window
     set arrangement of opts to not arranged
     set icon size of opts to 112
@@ -40,7 +40,7 @@ tell application "Finder"
     set position of item "Applications" of container window to {470, 186}
     close
     open
-    set the bounds of container window to {200, 120, 840, 548}
+    set the bounds of container window to {200, 120, 840, 628}
     update without registering applications
     delay 3
     close

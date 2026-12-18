@@ -5,6 +5,7 @@ import SwiftUI
   @State private var model = Model()
   @AppStorage("menuBar") private var menuBar = false
   @AppStorage("macPointer") private var macPointer = false
+  @AppStorage("look") private var look = Look.bubbles.rawValue
   @NSApplicationDelegateAdaptor private var delegate: Delegate
 
   var body: some Scene {
@@ -15,6 +16,20 @@ import SwiftUI
         CommandGroup(after: .appInfo) {
           Button("Install the endod Command…") { installCommand() }
           Toggle("Use the macOS Pointer", isOn: $macPointer)
+        }
+        CommandGroup(before: .toolbar) {
+          Picker("Look", selection: Binding(get: { look }, set: { look = $0; Play.shared.look = Look(rawValue: $0) ?? .bubbles })) {
+            ForEach(Look.allCases) { Text($0.name).tag($0.rawValue) }
+          }
+          Button("Put Bubbles and Blocks Back") { Looks.resetPlaces() }
+          Divider()
+        }
+        CommandGroup(replacing: .help) {
+          Button("Show the Tour") { UserDefaults.standard.set(false, forKey: "welcomed") }
+          Divider()
+          Link("Report an Issue…", destination: Owner.issues)
+          Link("Endod on GitHub", destination: Owner.repo)
+          Link("Made by \(Owner.handle)", destination: Owner.profile)
         }
         CommandMenu("Go") {
           ForEach(Array(Page.allCases.prefix(9).enumerated()), id: \.offset) { i, page in
@@ -47,6 +62,14 @@ final class Delegate: NSObject, NSApplicationDelegate {
 
 extension Show { static let shared = Show() }
 
+/// Who made Endod. Shown in the sidebar, the Help menu and the About window.
+enum Owner {
+  static let handle = "@NotTesfamichael"
+  static let profile = URL(string: "https://github.com/NotTesfamichael")!
+  static let repo = URL(string: "https://github.com/NotTesfamichael/endod")!
+  static let issues = URL(string: "https://github.com/NotTesfamichael/endod/issues")!
+}
+
 struct Root: View {
   static let window = CGSize(width: 1200, height: 760)
   @Environment(Model.self) private var model
@@ -57,6 +80,7 @@ struct Root: View {
   @State private var shakes = 0
   @State private var hold = false
   @State private var seen = 0
+  @AppStorage("welcomed") private var welcomed = false
 
   var body: some View {
     let moving = visible && front && !still
@@ -74,9 +98,13 @@ struct Root: View {
       if let t = model.toast { ToastView(toast: t) }
       if let s = model.sheet, s != .cleaning, !hold { Dialog(sheet: s) }
       if model.searching { Search() }
+      if !welcomed && model.sheet == nil && !model.searching { Welcome() }
     }
     .font(.system(size: 14)).foregroundStyle(Ink.ink.color).pointer(.arrow)
     .coordinateSpace(.named("win"))
+    .onContinuousHover(coordinateSpace: .named("win")) { phase in
+      if case .active(let p) = phase { Play.shared.pointer = p; Play.shared.pointerAt = Date.timeIntervalSinceReferenceDate }
+    }
     .keyframeAnimator(initialValue: CGSize.zero, trigger: shakes) { content, v in content.offset(v) } keyframes: { _ in
       KeyframeTrack(\.width) { LinearKeyframe(9, duration: 0.06); LinearKeyframe(-6.3, duration: 0.06); LinearKeyframe(3.6, duration: 0.06); LinearKeyframe(0, duration: 0.06) }
       KeyframeTrack(\.height) { LinearKeyframe(3.6, duration: 0.06); LinearKeyframe(-2.7, duration: 0.06); LinearKeyframe(1.8, duration: 0.06); LinearKeyframe(0, duration: 0.06) }
@@ -93,7 +121,7 @@ struct Root: View {
     .onChange(of: still) { _, v in Play.shared.still = v }
     .onChange(of: model.page) { old, new in arrive(old, new) }
     .onChange(of: model.phase) { _, new in
-      if new == .scanning { for c in Play.shared.cloths.values { c.knit = 0; c.ghost = 0 }; Sound.blip(200, 0.4, 800, 0.02, square: false) }
+      if new == .scanning { for c in Play.shared.cloths.values { c.knit = 0; c.ghost = 0; c.dye = 0 }; Sound.blip(200, 0.4, 800, 0.02, square: false) }
       if new == .done { Sound.blip(784, 0.1); Sound.blip(1046, 0.16, 1046, 0.03, after: 0.1) }
     }
     .onChange(of: model.job?.lines.count ?? 0) { _, n in cleaned(n) }
@@ -117,20 +145,13 @@ struct Root: View {
     }
   }
 
-  /// A new page: the hero hops there, the picture arrives its own way, and the page card crashes in.
+  /// A new page: the hero hops there and the picture is simply there. No page card, no entrance.
   private func arrive(_ old: Page, _ new: Page) {
     let play = Play.shared
     play.pageAt = play.t; play.page = new; play.mapZoom = nil
     show.hot = nil; show.tip = nil
-    for b in play.bits.values { b.grow = 0 }
+    for b in play.bits.values { b.grow = 1 }
     play.hopTo(new)
-    guard !still else { return }
-    play.showCard(new)
-    show.cardOn = true
-    Task {
-      while Play.shared.card.on { try? await Task.sleep(for: .milliseconds(150)) }
-      show.cardOn = false
-    }
   }
 
   /// One more thing is done: coins fly to the meter and its size pops up.
@@ -182,7 +203,7 @@ struct Sidebar: View {
       Color.clear.frame(height: 26)
       Button { model.go(.overview) } label: {
         HStack(spacing: 9) {
-          Berry(joy: false, look: .zero, blink: false).frame(width: 38, height: 42)
+          CatLogo().frame(width: 52, height: 42)
           VStack(alignment: .leading, spacing: 3) { Text("ENDOD").font(.disp(30)); Text("እንዶድ").font(.system(size: 12)).foregroundStyle(Ink.soft.color) }
         }.padding(EdgeInsets(top: 4, leading: 14, bottom: 10, trailing: 14)).contentShape(.rect)
       }.buttonStyle(Plain()).accessibilityLabel("Overview")
@@ -200,7 +221,6 @@ struct Sidebar: View {
     }
     .frame(width: 216, height: 760, alignment: .topLeading).background(Ink.paper2.color)
     .overlay(alignment: .trailing) { Ink.ink.color.frame(width: 3) }
-    .overlay(alignment: .topLeading) { Hero() }
     .background(WindowDrag())
   }
 }
@@ -213,7 +233,7 @@ struct NavRow: View {
     let on = model.page == page
     Button { model.go(page) } label: {
       HStack(spacing: 8) {
-        Image(systemName: page.symbol).font(.system(size: 13, weight: .bold)).frame(width: 18).opacity(on ? 0 : 1)
+        Image(systemName: page.symbol).font(.system(size: 13, weight: .bold)).frame(width: 18)
         Text(page.short).font(.system(size: 13.5, weight: .medium)).lineLimit(1)
         Spacer(minLength: 2)
         Text(Panel.value(model, page)).font(.mono(10.5)).foregroundStyle((on ? Ink.desk : Ink.soft).color).lineLimit(1)
@@ -247,12 +267,15 @@ struct Meter: View {
         }.scaleEffect(bump ? 1.06 : 1)
       }
       Text(model.dry ? "Dry run is on. Nothing gets removed." : "Real cleaning is on.").font(.system(size: 11)).foregroundStyle(Ink.soft.color)
+      // Who made Endod, and where to find them. Opens in the browser; Endod itself never goes online.
+      Link(destination: Owner.profile) { Text("Made by ") + Text(Owner.handle).fontWeight(.bold).underline() }
+        .font(.system(size: 11)).foregroundStyle(Ink.soft.color).help("Open \(Owner.handle) on GitHub to say hello or report a problem.").pointer(.hand)
     }
     .padding(EdgeInsets(top: 12, leading: 16, bottom: 14, trailing: 16)).overlay(alignment: .top) { Ink.ink.color.frame(height: 3) }
   }
 }
 
-/// The soapberry. It hops down the sidebar to the page you open, and watches your pointer.
+/// The cat. She hops down the sidebar to the page you open, and watches your pointer.
 struct Hero: View {
   @Environment(Model.self) private var model
   @Environment(\.moving) private var moving
@@ -263,8 +286,8 @@ struct Hero: View {
       let (y, sq) = play.heroAt()
       let joy = play.cheer > 0 || (model.sheet == .cleaning && model.job?.dry == false)
       let jump = joy && !play.still ? -abs(sin(play.t * 9)) * 9 : 0
-      let hx = 5 + 17.0, hy = y + jump + 20, a = atan2(play.mouse.y - hy, play.mouse.x - hx), d = min(1.5, hypot(play.mouse.x - hx, play.mouse.y - hy) / 60)
-      Berry(joy: joy, look: CGPoint(x: cos(a) * d, y: sin(a) * d), blink: play.t.truncatingRemainder(dividingBy: 3.4) < 0.12)
+      let hx = 5 + 17.0, hy = y + jump + 20, m = play.pointer, a = atan2(m.y - hy, m.x - hx), d = min(1.5, hypot(m.x - hx, m.y - hy) / 60)
+      Cat(joy: joy, look: CGPoint(x: cos(a) * min(1, d), y: sin(a) * min(1, d)), blink: play.t.truncatingRemainder(dividingBy: 3.4) < 0.12, t: play.still ? 0 : play.t, onInk: true)
         .frame(width: 34, height: 38).scaleEffect(x: 2 - sq, y: sq, anchor: .bottom).offset(x: 5, y: y + jump)
     }
     .allowsHitTesting(false).accessibilityHidden(true)
@@ -298,37 +321,139 @@ extension Play {
   }
 }
 
-/// The soapberry, drawn from shapes.
-struct Berry: View {
-  let joy: Bool
-  let look: CGPoint
-  let blink: Bool
+/// Endod's cat, peeking up over the edge: black, with big round eyes, a heart nose and long whiskers.
+/// Her eyes follow `look` (-1...1), she blinks, and now and then flicks an ear or twitches her whiskers (driven by `t`).
+/// When `joy` is on her eyes close into happy arcs.
+struct Cat: View {
+  var joy = false
+  var look = CGPoint.zero
+  var blink = false
+  var t = 0.0
+  /// On ink, she's drawn light with dark eyes, so she shows.
+  var onInk = false
   var body: some View {
     Canvas { c, s in
-      c.scaleBy(x: s.width / 34, y: s.height / 38); c.translateBy(x: 17, y: 21)
-      let ink = Ink.ink.color
-      func p(_ x: Double, _ y: Double) -> CGPoint { CGPoint(x: x, y: y) }
-      c.stroke(Path { $0.move(to: p(0, -12.5)); $0.addLine(to: p(1.5, -18)) }, with: .color(ink), style: StrokeStyle(lineWidth: 2.4, lineCap: .round))
-      let leaf = Path { $0.move(to: p(1.2, -16.5)); $0.addCurve(to: p(14, -19), control1: p(4, -22), control2: p(11, -22.5)); $0.addCurve(to: p(1.2, -16.5), control1: p(10.5, -15.4), control2: p(5, -14.6)); $0.closeSubpath() }
-      c.fill(leaf, with: .color(Ink.forest.color)); c.stroke(leaf, with: .color(ink), style: StrokeStyle(lineWidth: 2, lineJoin: .round))
-      for x in [-6.0, 6] { c.fill(Path(ellipseIn: CGRect(x: x - 4.2, y: 14.5 - 2.6, width: 8.4, height: 5.2)), with: .color(ink)) }
-      let body = Path(ellipseIn: CGRect(x: -13.5, y: -13.5, width: 27, height: 27))
-      c.fill(body, with: .color(Ink.berry.color)); c.stroke(body, with: .color(ink), lineWidth: 2.5)
-      c.stroke(Path { $0.move(to: p(-8.5, -6.5)); $0.addQuadCurve(to: p(-0.5, -11.5), control: p(-6.5, -10.8)) }, with: .color(RGB(0xfff3cf).color), style: StrokeStyle(lineWidth: 2.6, lineCap: .round))
-      for x in [-8.6, 8.6] { c.fill(Path(ellipseIn: CGRect(x: x - 2.5, y: 5.6 - 1.5, width: 5, height: 3)), with: .color(RGB(0xf0886a).color)) }
-      if joy {
-        c.stroke(Path { $0.move(to: p(-8, 0.5)); $0.addQuadCurve(to: p(-1.6, 0.5), control: p(-4.8, -3.9)); $0.move(to: p(1.6, 0.5)); $0.addQuadCurve(to: p(8, 0.5), control: p(4.8, -3.9)) }, with: .color(ink), style: StrokeStyle(lineWidth: 2.2, lineCap: .round))
-        c.fill(Path { $0.move(to: p(-4.2, 4.6)); $0.addQuadCurve(to: p(4.2, 4.6), control: p(0, 12.2)); $0.closeSubpath() }, with: .color(ink))
-      } else {
-        for x in [-4.6, 4.6] {
-          let eye = Path(ellipseIn: blink ? CGRect(x: x - 3.5, y: -0.9, width: 7, height: 1) : CGRect(x: x - 3.5, y: -4.8, width: 7, height: 8.6))
-          c.fill(eye, with: .color(Ink.paper3.color)); c.stroke(eye, with: .color(ink), lineWidth: 1.6)
-          if !blink { c.fill(Path(ellipseIn: CGRect(x: x + look.x - 2, y: look.y - 2, width: 4, height: 4)), with: .color(ink)) }
-        }
-        c.stroke(Path { $0.move(to: p(-3, 6.2)); $0.addQuadCurve(to: p(3, 6.2), control: p(0, 8.8)) }, with: .color(ink), style: StrokeStyle(lineWidth: 2, lineCap: .round))
-      }
+      // Her drawing is 320 by 260, from (40, 20). Fit it to the width, sitting on the bottom.
+      let k = min(s.width / 320, s.height / 260)
+      c.translateBy(x: (s.width - 320 * k) / 2, y: s.height - 260 * k)
+      c.scaleBy(x: k, y: k); c.translateBy(x: -40, y: -20)
+      CatShape.draw(into: c, k: k, joy: joy, look: look, blink: blink, t: t, fur: onInk ? Ink.paper3.color : Ink.ink.color, eye: onInk ? Ink.ink.color : Ink.paper3.color)
     }
     .accessibilityHidden(true)
+  }
+}
+
+/// The parts of the cat, as paths in her own 400 by 300 space.
+enum CatShape {
+  static func p(_ x: Double, _ y: Double) -> CGPoint { CGPoint(x: x, y: y) }
+  static let head = Path { b in
+    b.move(to: p(72, 214)); b.addCurve(to: p(200, 62), control1: p(66, 150), control2: p(96, 64))
+    b.addCurve(to: p(328, 214), control1: p(304, 64), control2: p(334, 150)); b.closeSubpath()
+  }
+  static func ear(_ side: Double) -> Path {
+    // side -1 is her left (our left), 1 the other; mirrored about x = 200.
+    func q(_ x: Double, _ y: Double) -> CGPoint { p(200 + (x - 200) * -side, y) }
+    return Path { b in
+      b.move(to: q(70, 214)); b.addCurve(to: q(92, 88), control1: q(64, 160), control2: q(70, 118))
+      b.addLine(to: q(106, 26)); b.addCurve(to: q(121, 22), control1: q(108, 18), control2: q(116, 17))
+      b.addLine(to: q(170, 66)); b.closeSubpath()
+    }
+  }
+  static func earFur(_ side: Double) -> Path {
+    func q(_ x: Double, _ y: Double) -> CGPoint { p(200 + (x - 200) * -side, y) }
+    return Path { b in
+      for (y, w, l) in [(74.0, 8.0, 18.0), (88, 10, 22), (102, 10, 18)] {
+        b.move(to: q(106 - (y - 74) * 0.3, y)); b.addQuadCurve(to: q(106 - (y - 74) * 0.3 + l, y + 4), control: q(106 - (y - 74) * 0.3 + w, y - 2))
+      }
+    }
+  }
+  static let fringe = Path { b in
+    for i in 0...34 {
+      let x = 128 + Double(i) * 4.3, top = 62 + pow((x - 200) / 72, 2) * 12
+      let h = 5 + Double((i * 7) % 5) * 1.6, lean = Double((i * 13) % 7 - 3) * 0.7
+      b.move(to: p(x, top + 4)); b.addLine(to: p(x + lean, top + 4 - h))
+    }
+  }
+  static let nose = Path { b in
+    b.move(to: p(200, 226)); b.addCurve(to: p(184, 196), control1: p(190, 216), control2: p(178, 206))
+    b.addCurve(to: p(200, 197), control1: p(189, 188), control2: p(198, 190))
+    b.addCurve(to: p(216, 196), control1: p(202, 190), control2: p(211, 188))
+    b.addCurve(to: p(200, 226), control1: p(222, 206), control2: p(210, 216)); b.closeSubpath()
+  }
+  static let mouth = Path { b in
+    b.move(to: p(200, 226)); b.addLine(to: p(200, 240)); b.addQuadCurve(to: p(182, 248), control: p(194, 252))
+    b.move(to: p(200, 240)); b.addQuadCurve(to: p(218, 248), control: p(206, 252))
+  }
+  static func whiskers(_ side: Double) -> Path {
+    func q(_ x: Double, _ y: Double) -> CGPoint { p(200 + (x - 200) * -side, y) }
+    return Path { b in
+      b.move(to: q(150, 232)); b.addLine(to: q(40, 224))
+      b.move(to: q(150, 242)); b.addLine(to: q(48, 256))
+      b.move(to: q(156, 252)); b.addLine(to: q(70, 288))
+    }
+  }
+
+  /// A short flick now and then: 0 most of the time, a quick swing every `every` seconds.
+  static func twitch(_ t: Double, every: Double, after: Double, size: Double) -> Double {
+    guard t > 0 else { return 0 }
+    let u = ((t + after).truncatingRemainder(dividingBy: every)) / 0.5
+    guard u < 1 else { return 0 }
+    return sin(u * .pi * 3) * (1 - u) * size
+  }
+
+  /// Draws her. `k` is the scale she's drawn at, so fine lines stay visible when she's small.
+  static func draw(into c: GraphicsContext, k: Double, joy: Bool, look: CGPoint, blink: Bool, t: Double, fur: Color, eye: Color) {
+    let hair = max(2.2, 0.7 / k), line = max(3.4, 1.1 / k)
+    for side in [-1.0, 1] {
+      // Ears turn about their base.
+      let a = twitch(t, every: side < 0 ? 7 : 9.5, after: side < 0 ? 2.5 : 6, size: 0.2) * side
+      let pivot = p(side < 0 ? 140 : 260, 150)
+      var e = c
+      e.translateBy(x: pivot.x, y: pivot.y); e.rotate(by: .radians(a)); e.translateBy(x: -pivot.x, y: -pivot.y)
+      e.fill(ear(side), with: .color(fur))
+      if k > 0.25 { e.stroke(earFur(side), with: .color(eye.opacity(0.85)), style: StrokeStyle(lineWidth: hair, lineCap: .round)) }
+    }
+    c.fill(head, with: .color(fur))
+    if k > 0.2 { c.stroke(fringe, with: .color(fur), style: StrokeStyle(lineWidth: hair, lineCap: .round)) }
+    for x in [150.0, 250] {
+      if joy {
+        c.stroke(Path { b in b.move(to: p(x - 24, 184)); b.addQuadCurve(to: p(x + 24, 184), control: p(x, 150)) }, with: .color(eye), style: StrokeStyle(lineWidth: max(8, 2 / k), lineCap: .round))
+      } else if blink {
+        c.stroke(Path { b in b.move(to: p(x - 26, 178)); b.addQuadCurve(to: p(x + 26, 178), control: p(x, 192)) }, with: .color(eye), style: StrokeStyle(lineWidth: max(6, 1.6 / k), lineCap: .round))
+      } else {
+        c.fill(Path(ellipseIn: CGRect(x: x - 35, y: 141, width: 70, height: 70)), with: .color(eye))
+        let dx = look.x * 9, dy = look.y * 7
+        c.fill(Path(ellipseIn: CGRect(x: x - 24 + dx, y: 154 + dy, width: 48, height: 48)), with: .color(fur))
+        c.fill(Path(ellipseIn: CGRect(x: x + 3 + dx, y: 161 + dy, width: 14, height: 14)), with: .color(eye))
+        if k > 0.2 { c.fill(Path(ellipseIn: CGRect(x: x - 11.6 + dx, y: 186.4 + dy, width: 5.2, height: 5.2)), with: .color(eye)) }
+      }
+    }
+    c.fill(nose, with: .color(eye))
+    c.stroke(mouth, with: .color(fur), style: StrokeStyle(lineWidth: line, lineCap: .round, lineJoin: .round))
+    for side in [-1.0, 1] {
+      let a = twitch(t, every: 5, after: 1 + (side < 0 ? 0 : 0.08), size: 0.07) * side
+      let pivot = p(side < 0 ? 150 : 250, 240)
+      var w = c
+      w.translateBy(x: pivot.x, y: pivot.y); w.rotate(by: .radians(a)); w.translateBy(x: -pivot.x, y: -pivot.y)
+      w.stroke(whiskers(side), with: .color(fur), style: StrokeStyle(lineWidth: max(3, 0.9 / k), lineCap: .round))
+    }
+  }
+}
+
+/// The cat at the top of the sidebar. She looks around, blinks and twitches, and watches your pointer.
+struct CatLogo: View {
+  @Environment(\.moving) private var moving
+  var body: some View {
+    TimelineView(.animation(minimumInterval: 1.0 / 30, paused: !moving)) { tl in
+      let play = Play.shared, t = tl.date.timeIntervalSinceReferenceDate
+      // Eyes toward the pointer when it moved lately, otherwise a slow look around.
+      let here = CGPoint(x: 40, y: 50), m = play.pointer
+      let a = atan2(m.y - here.y, m.x - here.x), d = min(1, hypot(m.x - here.x, m.y - here.y) / 120)
+      let glances: [CGPoint] = [.zero, CGPoint(x: -1, y: 0.1), CGPoint(x: -1, y: 0.1), .zero, CGPoint(x: 1, y: -0.2), CGPoint(x: 1, y: 0.2), CGPoint(x: 0, y: 0.5), .zero]
+      let idle = t - play.pointerAt > 3
+      let look = idle ? glances[Int(t / 0.9) % glances.count] : CGPoint(x: cos(a) * d, y: sin(a) * d)
+      Cat(look: look, blink: !play.still && t.truncatingRemainder(dividingBy: 4.8) < 0.14, t: play.still ? 0 : t)
+    }
   }
 }
 
@@ -341,6 +466,7 @@ struct WindowDrag: View { var body: some View { Color.clear.contentShape(.rect).
 struct Footer: View {
   @Environment(Model.self) private var model
   @AppStorage("sound") private var sound = true
+  @AppStorage("look") private var look = Look.bubbles.rawValue
   @State private var typed = ""
   var body: some View {
     @Bindable var model = model
@@ -354,6 +480,15 @@ struct Footer: View {
       .contextMenu { Button("Copy Command") { model.copy(want) } }
       Spacer(minLength: 8)
       if model.live { Text.label("Live", 10).foregroundStyle(Ink.grass.color).help("Changes you make in Finder or Terminal show up here by themselves.") }
+      // Switches Caches, Projects, Files, Disk map and Apps between Bubbles and Blocks.
+      Button {
+        let next: Look = Play.shared.look == .bubbles ? .blocks : .bubbles
+        look = next.rawValue; Play.shared.look = next; Sound.blip(next == .bubbles ? 620 : 440, 0.04)
+      } label: {
+        HStack(spacing: 7) { Image(systemName: (Look(rawValue: look) ?? .bubbles) == .bubbles ? "circle.grid.2x2.fill" : "square.grid.2x2.fill").font(.system(size: 11, weight: .bold)); Text.label(Look(rawValue: look)?.name ?? "Bubbles", 11) }
+          .foregroundStyle(Ink.desk.color).contentShape(.rect)
+      }
+      .buttonStyle(Plain()).help("Draw the pages that free space as bubbles or as blocks.").accessibilityLabel("Look").accessibilityValue(Look(rawValue: look)?.name ?? "Bubbles")
       toggle("Dry run", $model.dry)
       toggle("Sound", Binding(get: { sound }, set: { sound = $0; Sound.on = $0 }))
     }
@@ -528,7 +663,7 @@ struct Dialog: View {
     let uninstall = items.contains(where: \.removesApp), open = items.filter { $0.removesApp && $0.tag == "Open now" }
     let total = size(model.bytes(items)), trash = items.filter { $0.method == .trash }, gone = items.count - trash.count
     title(uninstall ? (items.count == 1 ? "Uninstall \(items[0].name)?" : "Uninstall \(plural(items.filter(\.removesApp).count, "app"))?") : model.dry ? "Preview \(total)" : trash.isEmpty ? "Delete \(total)?" : gone == 0 ? "Trash \(total)?" : "Clean \(total)?",
-      uninstall ? "\(total) and \(plural(items.reduce(0) { $0 + $1.paths.count }, "item")) go to the Trash. You can put them back from History. macOS asks for your password first.\(open.isEmpty ? "" : " \(open.map(\.name).joined(separator: ", ")) will be asked to quit, so save your work.")"
+      uninstall ? "\(total) in \(plural(items.reduce(0) { $0 + $1.paths.count }, "item")). Move to Trash keeps them until you empty it, and History can put them back. Delete permanently frees the space now and can't be undone. Endod asks for Touch ID or your password first.\(open.isEmpty ? "" : " \(open.map(\.name).joined(separator: ", ")) will be asked to quit, so save your work.")"
       : model.dry ? "Dry run is on. The preview checks every item and changes nothing. You can also do it for real, just this once."
       : trash.isEmpty ? (items.contains { $0.caution } ? "Read the notes in tomato first. Deleted files can't be put back." : "These are deleted right away. Apps and tools rebuild them when needed.")
       : gone == 0 ? "The space comes back when you empty the Trash. Until then, you can put everything back from History." : "\(plural(trash.count, "item")) go to the Trash. The rest is deleted right away.")
@@ -540,14 +675,32 @@ struct Dialog: View {
         Text(i.tag == "Size unknown" ? "?" : size(i.bytes)).font(.mono(12.5))
       }.padding(.vertical, 5)
     }
-    HStack(spacing: 10) {
-      if model.dry {
-        Button("Run preview") { model.clean(items) }.buttonStyle(Chunky(small: true)).keyboardShortcut(.defaultAction)
-        Button(uninstall ? "Uninstall" : "For real") { model.clean(items, real: true) }.buttonStyle(Chunky(alt: true, small: true))
-      } else {
-        Button(uninstall ? "Uninstall" : trash.isEmpty ? "Delete" : gone == 0 ? "Trash" : "Clean") { model.clean(items, real: true) }.buttonStyle(Chunky(small: true)).keyboardShortcut(.defaultAction)
+    if uninstall {
+      // Where the app goes is the person's choice. Both ask for Touch ID or the password first.
+      VStack(spacing: 10) {
+        HStack(spacing: 10) {
+          Button("Move to Trash") { model.clean(items, real: true) }.buttonStyle(Chunky(alt: model.dry, small: true)).frame(maxWidth: .infinity)
+            .keyboardShortcut(model.dry ? nil : .defaultAction)
+            .help("The app and its files go to the Trash. History can put them back.")
+          Button("Delete permanently") { model.clean(items, real: true, forever: true) }.buttonStyle(Chunky(alt: true, small: true)).frame(maxWidth: .infinity)
+            .help("The app and its files are deleted now. This can't be undone.")
+        }
+        HStack(spacing: 10) {
+          if model.dry { Button("Run preview") { model.clean(items) }.buttonStyle(Chunky(small: true)).keyboardShortcut(.defaultAction) }
+          Button("Keep all") { close() }.buttonStyle(Chunky(alt: true, small: true))
+          Spacer(minLength: 0)
+        }
       }
-      Button("Keep all") { close() }.buttonStyle(Chunky(alt: true, small: true))
+    } else {
+      HStack(spacing: 10) {
+        if model.dry {
+          Button("Run preview") { model.clean(items) }.buttonStyle(Chunky(small: true)).keyboardShortcut(.defaultAction)
+          Button("For real") { model.clean(items, real: true) }.buttonStyle(Chunky(alt: true, small: true))
+        } else {
+          Button(trash.isEmpty ? "Delete" : gone == 0 ? "Trash" : "Clean") { model.clean(items, real: true) }.buttonStyle(Chunky(small: true)).keyboardShortcut(.defaultAction)
+        }
+        Button("Keep all") { close() }.buttonStyle(Chunky(alt: true, small: true))
+      }
     }
   }
 

@@ -5,6 +5,13 @@ set -e
 cd "${0:A:h}/.."
 version=1.0.0
 flags=(-c release)
+# With only the Command Line Tools (no Xcode), the newest SDK can lack SwiftUI's macro plugin.
+# Then build against the newest macOS 26 SDK that came with them, if there is one.
+if [[ -z $SDKROOT && $(xcode-select -p) == */CommandLineTools ]]; then
+  sdks=$(xcode-select -p)/SDKs
+  older=(${sdks}/MacOSX26.*.sdk(N))
+  [[ -n $older && ! -d $(xcode-select -p)/usr/lib/swift/host/plugins/libSwiftUIMacros.dylib && ! -f $(xcode-select -p)/usr/lib/swift/host/plugins/libSwiftUIMacros.dylib ]] && export SDKROOT=${older[-1]}
+fi
 [[ $1 == --fast ]] || flags+=(--arch arm64 --arch x86_64)
 swift build $flags
 bin=$(swift build $flags --show-bin-path)
@@ -32,6 +39,7 @@ cat > $app/Contents/Info.plist <<PLIST
 <key>LSMinimumSystemVersion</key><string>15.0</string>
 <key>LSApplicationCategoryType</key><string>public.app-category.utilities</string>
 <key>NSHighResolutionCapable</key><true/>
+<key>NSHumanReadableCopyright</key><string>Made by @NotTesfamichael. github.com/NotTesfamichael/endod</string>
 <key>NSDesktopFolderUsageDescription</key><string>Endod measures what fills your disk. It only reads until you choose something to remove.</string>
 <key>NSDocumentsFolderUsageDescription</key><string>Endod measures what fills your disk. It only reads until you choose something to remove.</string>
 <key>NSDownloadsFolderUsageDescription</key><string>Endod measures what fills your disk and finds old downloads. It only reads until you choose something to remove.</string>

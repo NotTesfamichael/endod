@@ -1,0 +1,251 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><title>Endod, four ways to draw the pages</title>
+<style>
+:root{--paper:#f7ecd3;--sand:#ebddb9;--p3:#fbf4e2;--ink:#2b1f1c;--soft:#6a564c;--go:#ff5b35;--cobalt:#3b4ba3;--forest:#3e6b3c;--teal:#4f9a92;--mari:#e9b231;--purple:#7b5ea7;--line:#2b1f1c26}
+*{box-sizing:border-box;margin:0}
+body{background:#d9c9a3;color:var(--ink);font:14px/1.35 -apple-system,"SF Pro Text",system-ui,sans-serif;-webkit-font-smoothing:antialiased;padding:36px 40px 80px}
+.mono{font-family:ui-monospace,"SF Mono",monospace}
+h1{font:900 54px/1 -apple-system,system-ui;font-stretch:condensed;letter-spacing:-.02em;text-transform:uppercase}
+.lead{max-width:880px;margin:12px 0 8px;color:var(--soft);font-size:16px}
+.rules{display:flex;gap:10px;margin:14px 0 34px;flex-wrap:wrap}.rules span{background:var(--p3);border:2px solid var(--ink);box-shadow:3px 3px 0 var(--ink);padding:5px 10px;font:600 11px ui-monospace,monospace;letter-spacing:.1em;text-transform:uppercase}
+section{margin-bottom:56px}
+.opt{display:flex;align-items:baseline;gap:16px;margin-bottom:6px}
+.opt b{font:900 40px/1 -apple-system,system-ui;font-stretch:condensed;text-transform:uppercase}
+.opt i{font:600 12px ui-monospace,monospace;letter-spacing:.14em;text-transform:uppercase;color:var(--soft);font-style:normal}
+section>p{color:var(--soft);font-size:15px;max-width:900px;margin-bottom:16px}
+.row{display:flex;gap:22px;flex-wrap:wrap}
+.cap{font:600 11px ui-monospace,monospace;letter-spacing:.12em;text-transform:uppercase;color:var(--soft);margin:0 0 6px 2px}
+.stage{zoom:.62;width:560px;height:716px;position:relative;overflow:hidden;border:3px solid var(--ink);box-shadow:6px 6px 0 var(--ink);background:var(--paper)}
+.stage.sand{background:var(--sand)}
+.head{position:absolute;left:34px;top:26px;right:34px;display:flex;justify-content:space-between;align-items:flex-start}
+.head h2{font:900 66px/0.95 -apple-system,system-ui;font-stretch:condensed;letter-spacing:-.01em;text-transform:uppercase}
+.badge{width:96px;height:96px;border-radius:50%;border:3px solid var(--ink);box-shadow:4px 4px 0 var(--ink);display:flex;flex-direction:column;align-items:center;justify-content:center;background:var(--go)}
+.badge.plain{background:var(--p3)}
+.badge b{font:900 38px/1 -apple-system,system-ui;font-stretch:condensed}.badge small{font:600 10px ui-monospace,monospace;letter-spacing:.12em;text-transform:uppercase}
+.body{position:absolute;left:34px;right:34px;top:140px;bottom:30px}
+.num{font-variant-numeric:tabular-nums}
+.tag{font:700 10px ui-monospace,monospace;letter-spacing:.1em;text-transform:uppercase}.bk .tag{display:block;overflow:hidden;text-overflow:ellipsis}
+/* A: ledger */
+.lg{display:flex;flex-direction:column;gap:9px}
+.lr{display:grid;grid-template-columns:22px 1fr auto;gap:10px;align-items:center}
+.box{width:20px;height:20px;border:2.5px solid var(--ink);background:var(--p3)}
+.box.on{background:var(--go)}.box.on::after{content:"";display:block;width:6px;height:11px;border:solid var(--ink);border-width:0 3px 3px 0;transform:translate(5px,1px) rotate(45deg)}
+.box.lock{border-style:dashed;opacity:.5}
+.lt{display:flex;justify-content:space-between;gap:8px;font-size:15px;font-weight:700;margin-bottom:3px}.lt small{font-weight:500;color:var(--soft);font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bar{height:16px;border:2.5px solid var(--ink);background:var(--p3);position:relative}
+.bar i{position:absolute;left:0;top:0;bottom:0;background:var(--ink)}
+.bar i.go{background:var(--go)}.bar i.dim{background:#b9a888}
+.lr .sz{font:800 17px ui-monospace,monospace;min-width:76px;text-align:right}
+.why{font:600 11px ui-monospace,monospace;color:var(--soft);letter-spacing:.06em}
+.seg{display:flex;height:22px;border:2.5px solid var(--ink)}.seg span{border-right:2px solid var(--ink)}.seg span:last-child{border-right:0}
+/* B: blocks */
+.tm{position:relative;width:100%;height:100%}
+.bk{position:absolute;border:2.5px solid var(--ink);border-radius:6px;box-shadow:3px 3px 0 var(--ink);cursor:pointer;transition:transform .35s cubic-bezier(.34,1.56,.64,1),box-shadow .35s cubic-bezier(.34,1.56,.64,1),background-color .2s;padding:8px 9px;overflow:hidden;display:flex;flex-direction:column;justify-content:space-between}
+.bk b{font-size:15px;font-weight:800;line-height:1.15;white-space:nowrap}.bk .s{font:800 20px ui-monospace,monospace}
+.bk.small b{font-size:12px}.bk.small .s{font-size:13px}
+.bk.go{background:var(--go)!important;color:var(--ink)}
+.bk .ic{position:absolute;right:8px;top:8px}
+.bk.lock{background-image:none;opacity:1}.bk.lock b::after{content:" · open";font-weight:600;font-size:11px}
+/* C: cards */
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.cd{background:var(--p3);border:2.5px solid var(--ink);box-shadow:4px 4px 0 var(--ink);padding:12px;position:relative;min-height:150px;display:flex;flex-direction:column}
+.cd.go{box-shadow:4px 4px 0 var(--go);border-color:var(--ink)}
+.cd.go::before{content:"GOES";position:absolute;right:-2px;top:-2px;background:var(--go);border:2.5px solid var(--ink);font:800 10px ui-monospace,monospace;letter-spacing:.12em;padding:3px 6px}
+.cd.lock{opacity:.55;border-style:dashed;box-shadow:none}
+.cd svg{margin-bottom:8px}
+.cd b{font-size:14px;font-weight:800;line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cd small{color:var(--soft);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cd .s{margin-top:auto;padding-top:6px;font:800 22px ui-monospace,monospace}
+.cd .mt{height:6px;background:#e3d3ae;margin-top:6px}.cd .mt i{display:block;height:100%;background:var(--ink)}.cd.go .mt i{background:var(--go)}
+.stick{position:absolute;left:0;top:0;bottom:0;width:120px;border:3px solid var(--ink);box-shadow:5px 5px 0 var(--ink);display:flex;flex-direction:column}
+.stick span{border-bottom:2px solid var(--ink)}.stick span:last-child{border-bottom:0}
+.lbl{position:absolute;left:150px;right:0;display:flex;align-items:center;gap:10px;transform:translateY(-50%)}
+.lbl::before{content:"";position:absolute;left:-30px;width:24px;border-top:2.5px solid var(--ink)}
+.lbl b{font-size:15px;font-weight:800;flex:1}.lbl .s{font:800 16px ui-monospace,monospace}
+.lbl .pct{font:600 11px ui-monospace,monospace;color:var(--soft);width:42px;text-align:right}
+.note{font:600 11px ui-monospace,monospace;letter-spacing:.1em;text-transform:uppercase;color:var(--soft);position:absolute;left:34px;bottom:12px}
+
+
+.bwrap svg{filter:drop-shadow(0 0 2px var(--halo)) drop-shadow(0 0 4px var(--halo))}
+.blabel{text-shadow:0 0 3px var(--halo),0 0 3px var(--halo),0 0 6px var(--halo),0 0 10px var(--halo)}
+/* D: how the bubbles move */
+.bob{animation:bob 5s ease-in-out infinite}@keyframes bob{50%{transform:translateY(-4px)}}
+.bb{cursor:pointer;transition:transform .5s cubic-bezier(.34,1.56,.64,1)}
+.bb .in{transform-box:fill-box;transform-origin:center;transition:transform .4s cubic-bezier(.34,1.7,.64,1)}
+.bb:hover .in{transform:translate(-2px,-3px) scale(1.07)}
+.bb .rim{transition:opacity .3s,stroke-width .3s}.bb:hover .rim{opacity:1;stroke-width:5}
+.bb .sh{transition:opacity .3s}.bb:hover .sh{opacity:.85}
+.bb:active .in{transform:scale(.94);transition-duration:.1s}
+.bb.pop .in{animation:pop .55s cubic-bezier(.34,1.56,.64,1)}@keyframes pop{0%{transform:scale(.86)}45%{transform:scale(1.16)}100%{transform:scale(1.07) translate(-2px,-3px)}}
+.bb.no .in{animation:no .45s}@keyframes no{20%,60%{transform:translateX(-7px)}40%,80%{transform:translateX(7px)}}
+.float{font:800 18px ui-monospace,monospace;paint-order:stroke;stroke:#fbf4e2;stroke-width:5px;animation:rise 1.1s ease-out forwards;pointer-events:none}@keyframes rise{to{transform:translateY(-46px);opacity:0}}
+.drop{animation:fly .7s ease-out forwards;pointer-events:none}@keyframes fly{to{transform:translate(var(--dx),var(--dy)) scale(.3);opacity:0}}
+@media(prefers-reduced-motion:reduce){.bob,.bb,.bb .in,.float,.drop{animation:none!important;transition:none!important}}
+
+/* B: separate tiles that lift and nudge */
+.bk:hover{transform:translate(-2px,-3px) scale(1.03);box-shadow:6px 7px 0 var(--ink);z-index:2}
+.bk:active{transform:translate(1px,1px) scale(.98);box-shadow:2px 2px 0 var(--ink);transition-duration:.08s}
+.bk.pop{animation:tpop .5s cubic-bezier(.34,1.56,.64,1)}@keyframes tpop{0%{transform:scale(.9)}50%{transform:scale(1.07) translate(-2px,-3px)}100%{transform:translate(-3px,-4px) scale(1.03)}}
+.bk.no{animation:no2 .45s}@keyframes no2{20%,60%{transform:translateX(-6px)}40%,80%{transform:translateX(6px)}}
+.tfloat{position:absolute;font:800 18px ui-monospace,monospace;color:var(--ink);background:var(--p3);border:2px solid var(--ink);padding:1px 6px;pointer-events:none;z-index:5;animation:trise 1.1s ease-out forwards;white-space:nowrap}@keyframes trise{to{transform:translateY(-40px);opacity:0}}
+@media(prefers-reduced-motion:reduce){.bk,.tfloat{animation:none!important;transition:none!important}}
+</style>
+<body>
+<h1>Four ways to draw the pages</h1>
+<p class="lead">Caches, Files, Disk map and Apps, drawn four ways. Overview stays exactly as it is. The data is made up, so it shows the same on any Mac. Pick a letter; the other pages (Projects, AI, Startup, Security, Tweaks, Autopilot, History) follow the same style.</p>
+<div class="rules"><span>No motion</span><span>No woven patterns</span><span>Every name and size printed, no hovering</span><span>Tomato = this goes</span><span>Dashed = shown, not chosen</span></div>
+
+<section id="A"><div class="opt"><b>A · Ledger</b><i>bars, one line each</i></div>
+<p>Every page is a list of bars sorted by size. The bar's length is the size; tomato is the part that goes. It reads like a receipt: name, where it is, why it's skipped, size. Quickest to scan, most like a tool.</p><div class="row"></div></section>
+
+<section id="B"><div class="opt"><b>B · Blocks</b><i>flat tiles sized by space</i></div>
+<p>Every page is one map of solid tiles, each tile as big as the space it takes. Name and size are printed on every tile; tiny ones are grouped into "more". Each tile stands on its own with a gap and its own shadow. Hover lifts a tile; click chooses or un-chooses it; a skipped one shakes.</p><div class="row"></div></section>
+
+<section id="C"><div class="opt"><b>C · Shelf</b><i>file cards and a measuring stick</i></div>
+<p>Items are cards with a file, folder or app shape, so it looks like files. Each card shows its name, where it lives and its size, with a small meter. The disk map becomes one measuring stick with every folder labelled beside it.</p><div class="row"></div></section>
+
+<section id="D"><div class="opt"><b>D · Bubbles</b><i>soap bubbles with a quiet knit inside</i></div>
+<p>Each thing is a soap bubble as big as the space it takes, with a soft rainbow rim like real soap film. Inside is a calm knit texture (plain stitch, rib, cable, a gentle chevron) in one colour, so it still feels woven without shouting. Every bubble carries its icon, name and size; the ones too small to read are grouped into one "more" bubble. Tomato knit means it goes. Long names get at most two lines, broken at spaces or just before - _ . ; if still too long the middle is cut and the end and file type stay ("Screen Recording 2025…51.mov"). The whole name is always in the panel list, and also shows above the bubble on hover. Try it: hover a bubble and it swells and nudges its neighbours aside; click to choose or un-choose it; a skipped one shakes its head.</p><div class="row"></div></section>
+
+<script>
+const C={paper:'#f7ecd3',p3:'#fbf4e2',ink:'#2b1f1c',go:'#ff5b35',stayP:['#3b4ba3','#3e6b3c','#4f9a92','#e9b231'],stayS:['#7b5ea7','#3b4ba3','#4f9a92','#e9b231']}
+const caches=[['Xcode build files','DerivedData',9.8,1],['Docker build cache','Docker is open, skipped',6.1,0,1],['Homebrew downloads','brew cleanup',4.2,1],['npm cache','npm cache clean',3.6,1],['Gradle caches','~/.gradle',2.9,1],['Go build cache','go clean -cache',2.1,1],['com.apple.CoreSimulator.SimDeviceType caches','CoreSimulator',1.8,1],['pip cache','pip cache purge',1.2,0],['Yarn cache','yarn cache clean',0.9,0],['CocoaPods','pod cache clean',0.7,0],['Chrome cache','Chrome is open, skipped',0.6,0,1],['SwiftPM cache','~/Library/Caches',0.5,0]]
+const files=[['ubuntu-24.04.iso','Downloads · 14 months',5.8,1,'ISO'],['llama-3.1-8b-instruct-q4_k_m.gguf','Documents · 2 months',4.4,0,'GGUF'],['Screen Recording 2025-03-12 at 14.22.51.mov','Desktop · 8 months',3.9,0,'MOV'],['Xcode_16.xip','Downloads · 11 months',3.1,1,'XIP'],['db-dump.sql','Desktop · 6 months',2.4,1,'SQL'],['old-backup.zip','Downloads · 2 years',2.1,1,'ZIP'],['demo.mp4','Movies · 5 months',1.6,0,'MP4'],['photos.tar','Documents · 1 year',1.2,0,'TAR'],['installer.dmg','Downloads · 9 months',0.9,1,'DMG']]
+const map=[['Library',42.1],['Desktop',28.4],['Documents',18.6],['Downloads',14.2],['.docker',12.5],['Developer',11.0],['Movies',9.8],['go',7.3],['.npm',5.2],['Pictures',4.6],['.cache',3.1],['Music',2.2],['.gradle',1.9],['Public',0.4]]
+const apps=[['Xcode',11.2,1.2,0],['Android Studio',2.6,0.8,1],['Docker',2.1,0.4,0],['Visual Studio Code',0.9,2.0,0],['Google Chrome',0.7,0.5,0],['Slack',0.6,0.3,0],['Figma',0.5,0.2,0]]
+// Long names: at most two lines inside the bubble (one in a small bubble). Lines break at spaces, or just before - _ . so a real
+// hyphen never looks like a word break. If it still doesn't fit, the middle is cut and the end and file type are kept:
+// "Screen Recording 2025…14.22.51.mov". The full name is always in the panel's list, and shows above the bubble on hover.
+const mctx=document.createElement('canvas').getContext('2d')
+function fit(name,fs,maxW,max){mctx.font=`800 ${fs}px -apple-system,system-ui`;const W=t=>mctx.measureText(t).width
+ if(W(name)<=maxW)return {lines:[name],cut:false}
+ const ext=(name.match(/\.[A-Za-z0-9_]{1,6}$/)||[''])[0],base=name.slice(0,name.length-ext.length)
+ // Keep the start and the end; drop letters from the side that is longer until it fits. Always ends.
+ const cutMid=s=>{const t=s+ext;if(W(t)<=maxW)return t;let L=s.slice(0,Math.ceil(s.length*.55)),R=s.slice(L.length)
+  for(let n=0;n<400&&W(L.trimEnd()+'…'+R.trimStart()+ext)>maxW&&(L.length||R.length);n++){if(L.length>=R.length&&L.length)L=L.slice(0,-1);else R=R.slice(1)}
+  return L.trimEnd()+'…'+R.trimStart()+ext}
+ if(max===1)return {lines:[cutMid(base)],cut:true}
+ const toks=base.match(/\s+|[\-_.]?[^\s\-_.]+|[\-_.]+/g)||[base]
+ let l1='',i=0;while(i<toks.length&&W((l1+toks[i]).trimEnd())<=maxW){l1+=toks[i];i++}
+ if(!l1)return {lines:[cutMid(base)],cut:true}
+ if(i>1&&i===toks.length){i--;l1=toks.slice(0,i).join('')}
+ const rest=(i<0?base.slice(l1.length):toks.slice(i).join('')).trimStart()
+ if(W(rest+ext)<=maxW)return {lines:[l1.trimEnd(),rest+ext],cut:false}
+ return {lines:[l1.trimEnd(),cutMid(rest)],cut:true}}
+const fitBest=(n,fs,w,max)=>{for(let k=0;k<=2;k++){const f=fit(n,fs-k,w,max);if(!f.cut||k===2)return {...f,fs:fs-k}}}
+const inkFor=c=>['#7b5ea7','#3b4ba3','#3e6b3c'].includes(c)?'#fbf4e2':'#2b1f1c'
+const gb=v=>v.toFixed(1)+' GB', sum=a=>a.reduce((s,x)=>s+x,0)
+const esc=s=>s.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]))
+function stage(title,badge,sub,sand,inner,note){return `<div><div class="cap">${title}</div><div class="stage ${sand?'sand':''}"><div class="head"><h2>${title}</h2><div class="badge ${badge[2]?'plain':''}"><b>${badge[0]}</b><small>${badge[1]}</small></div></div><div class="body">${inner}</div>${note?`<div class="note">${note}</div>`:''}</div></div>`}
+const chosenN=l=>l.filter(x=>x[3]).length
+// Glyphs drawn here for these samples.
+const folder=(w,c,k='#2b1f1c')=>`<svg width="${w}" height="${w*.78}" viewBox="0 0 50 39"><path d="M2 6h17l4 5h25v26H2z" fill="${c}" stroke="${k}" stroke-width="3" stroke-linejoin="round"/><path d="M2 14h46" stroke="${k}" stroke-width="2.5"/></svg>`
+const doc=(w,c,t,k='#2b1f1c')=>`<svg width="${w*.8}" height="${w}" viewBox="0 0 40 50"><path d="M3 3h24l10 10v34H3z" fill="${c}" stroke="${k}" stroke-width="3" stroke-linejoin="round"/><path d="M27 3v10h10" fill="none" stroke="${k}" stroke-width="3" stroke-linejoin="round"/><text x="20" y="38" text-anchor="middle" font-family="ui-monospace,monospace" font-weight="800" font-size="${t.length>3?8:10}" fill="${k}">${t}</text></svg>`
+const app=(w,c,l,f='#fbf4e2',k='#2b1f1c')=>`<svg width="${w}" height="${w}" viewBox="0 0 50 50"><rect x="3" y="3" width="44" height="44" rx="11" fill="${c}" stroke="${k}" stroke-width="3"/><text x="25" y="33" text-anchor="middle" font-family="-apple-system,system-ui" font-weight="900" font-size="22" fill="${f}">${l}</text></svg>`
+
+// ---------- A: ledger
+function ledger(list,max,f){return `<div class="lg">${list.map(x=>f(x,max)).join('')}</div>`}
+const lrow=(name,sub,size,max,state)=>`<div class="lr"><div class="box ${state}"></div><div><div class="lt"><span>${esc(name)}</span><small>${esc(sub)}</small></div><div class="bar"><i class="${state==='on'?'go':state==='lock'?'dim':''}" style="width:${size/max*100}%"></i></div></div><div class="sz num">${gb(size)}</div></div>`
+const A=[
+ stage('Caches',[chosenN(caches),'chosen'],0,0,ledger(caches.slice(0,10),9.8,c=>lrow(c[0],c[1],c[2],9.8,c[4]?'lock':c[3]?'on':'')),'+2 more · 1.1 GB'),
+ stage('Files',[chosenN(files),'chosen'],0,0,ledger(files,5.8,f=>lrow(f[0],f[1],f[2],5.8,f[3]?'on':''))),
+ stage('Disk map',[map.length,'places',1],0,1,`<div class="seg" style="margin-bottom:18px">${map.map((m,i)=>`<span style="flex:${m[1]};background:${C.stayS[i%4]}"></span>`).join('')}</div>`+ledger(map.slice(0,10),42.1,m=>`<div class="lr" style="grid-template-columns:1fr auto"><div><div class="lt"><span>${m[0]}</span><small>${(m[1]/sum(map.map(x=>x[1]))*100).toFixed(0)}% of home</small></div><div class="bar"><i style="width:${m[1]/42.1*100}%"></i></div></div><div class="sz num">${gb(m[1])}</div></div>`),'+4 more · 7.4 GB · click a folder to go in'),
+ stage('Apps',[1,'chosen'],0,1,ledger(apps,13.6,a=>`<div class="lr"><div class="box ${a[3]?'on':''}"></div><div><div class="lt"><span>${a[0]}</span><small>app ${gb(a[1])} · data ${gb(a[2])}</small></div><div class="bar" style="display:flex"><i style="position:static;width:${a[1]/13.6*100}%;background:${a[3]?C.go:C.ink}"></i><i style="position:static;width:${a[2]/13.6*100}%;background:${a[3]?'#ffa58c':'#9b8a72'}"></i></div></div><div class="sz num">${gb(a[1]+a[2])}</div></div>`)+`<p class="why" style="margin-top:18px">DARK = THE APP · LIGHT = ITS SETTINGS AND CACHES</p>`)]
+
+// ---------- B: blocks
+function layout(list,r,out=[]){if(!list.length)return out;if(list.length===1){out.push([list[0],r]);return out}
+ const tot=sum(list.map(x=>x.v));let a=0,n=0;while(n<list.length-1&&(a+list[n].v/2<tot/2||n===0)){a+=list[n].v;n++}const k=a/tot
+ if(r.w>r.h){layout(list.slice(0,n),{x:r.x,y:r.y,w:r.w*k,h:r.h},out);layout(list.slice(n),{x:r.x+r.w*k,y:r.y,w:r.w*(1-k),h:r.h},out)}
+ else{layout(list.slice(0,n),{x:r.x,y:r.y,w:r.w,h:r.h*k},out);layout(list.slice(n),{x:r.x,y:r.y+r.h*k,w:r.w,h:r.h*(1-k)},out)}return out}
+function blocks(items,colors,keep=9){const W0=486,H0=520
+ // Fewer tiles until every tile is wide and tall enough to print a name and a size.
+ for(;keep>3;keep--){const t=items.slice(0,keep),r=items.slice(keep);if(r.length)t.push({v:sum(r.map(x=>x.v))});if(layout(t,{x:0,y:0,w:W0,h:H0}).every(([,q])=>q.w>=84&&q.h>=62))break}
+ const top=items.slice(0,keep),rest=items.slice(keep);if(rest.length)top.push({n:`${rest.length} more`,v:sum(rest.map(x=>x.v)),more:1})
+ const W=486,H=520,G=2.5;return `<div class="tm">${layout(top,{x:0,y:0,w:W,h:H}).map(([it,r],i)=>{const small=r.w<110||r.h<70,stay=it.more?'#d9caa6':it.lock?'#cdbd98':colors[i%4],lc=['#e9b231','#4f9a92','#d9caa6','#cdbd98'].includes(stay)
+ const w=r.w-G*2,h=r.h-G*2,f=fitBest(it.n,small?13:15,w-22,2)
+ return `<div class="bk ${small?'small':''}" data-n="${esc(it.n)}" data-gb="${it.v}" data-stay="${stay}" data-light="${lc?1:0}" data-sel="${it.go?1:0}" ${it.lock?'data-lock="1"':''} ${it.more?'data-more="1"':''} ${f.cut?`title="${esc(it.n)}"`:''} style="left:${r.x+G}px;top:${r.y+G}px;width:${w}px;height:${h}px;background-color:${it.go?C.go:stay};color:${it.go||lc?C.ink:'#fbf4e2'};${it.lock?'border-style:dashed;box-shadow:none;':''}"><b style="font-size:${f.fs}px">${f.lines.map(esc).join('<br>')}${it.sub&&!small&&h>110?`<br><span class="tag" style="opacity:.8">${esc(it.sub)}</span>`:''}</b><span class="s num">${gb(it.v)}</span></div>`}).join('')}</div>`}
+const B=[
+ stage('Caches',[chosenN(caches),'chosen'],0,0,blocks(caches.map(c=>({n:c[0],v:c[2],go:c[3],lock:c[4],sub:c[4]?'open, skipped':''})),C.stayP,8)),
+ stage('Files',[chosenN(files),'chosen'],0,0,blocks(files.map(f=>({n:f[0],v:f[2],go:f[3],sub:f[1]})),C.stayP)),
+ stage('Disk map',[map.length,'places',1],0,1,'<div data-open="1" style="height:100%">'+blocks(map.map(m=>({n:m[0],v:m[1]})),C.stayS,11)+'</div>','click a tile to go in'),
+ stage('Apps',[1,'chosen'],0,1,blocks(apps.map(a=>({n:a[0],v:a[1]+a[2],go:a[3],sub:`app ${gb(a[1])} · data ${gb(a[2])}`})),C.stayS))]
+
+// ---------- C: shelf
+const card=(glyph,name,sub,size,max,state)=>`<div class="cd ${state}">${glyph}<b>${esc(name)}</b><small>${esc(sub)}</small><span class="s num">${gb(size)}</span><div class="mt"><i style="width:${Math.max(4,size/max*100)}%"></i></div></div>`
+const Cc=[
+ stage('Caches',[chosenN(caches),'chosen'],0,0,`<div class="grid">${caches.slice(0,9).map((c,i)=>card(folder(46,c[3]?C.go:C.stayP[i%4]),c[0],c[1],c[2],9.8,c[4]?'lock':c[3]?'go':'')).join('')}</div>`,'+3 more below · scroll'),
+ stage('Files',[chosenN(files),'chosen'],0,0,`<div class="grid">${files.map((f,i)=>card(doc(46,f[3]?C.go:C.stayP[i%4],f[4]),f[0],f[1],f[2],5.8,f[3]?'go':'')).join('')}</div>`),
+ stage('Disk map',[map.length,'places',1],0,1,(()=>{const tot=sum(map.map(x=>x[1])),H=540;let y=0;const show=map.slice(0,10);const labels=[];let lastY=-99
+  const segs=show.map((m,i)=>{const h=m[1]/tot*H,mid=y+h/2;y+=h;let ly=Math.max(mid,lastY+38);lastY=ly;labels.push(`<div class="lbl" style="top:${ly}px">${folder(22,C.stayS[i%4])}<b>${m[0]}</b><span class="pct">${(m[1]/tot*100).toFixed(0)}%</span><span class="s num">${gb(m[1])}</span></div>`);return `<span style="height:${h}px;background:${C.stayS[i%4]}"></span>`}).join('')
+  return `<div class="stick">${segs}<span style="flex:1;background:#d9caa6"></span></div>${labels.join('')}`})(),'click a folder to go in'),
+ stage('Apps',[1,'chosen'],0,1,`<div class="grid">${apps.map((a,i)=>`<div class="cd ${a[3]?'go':''}">${app(46,a[3]?C.go:C.stayS[i%4],a[0][0])}<b>${a[0]}</b><small>app ${gb(a[1])} · data ${gb(a[2])}</small><span class="s num">${gb(a[1]+a[2])}</span><div class="mt" style="display:flex"><i style="width:${a[1]/13.6*100}%"></i><i style="width:${a[2]/13.6*100}%;opacity:.45"></i></div></div>`).join('')}<div class="cd lock"><small>Looks related, not chosen</small><b style="margin-top:8px">com.figma.helper</b><span class="s num">0.1 GB</span></div></div>`)]
+
+document.querySelector('#A .row').innerHTML=A.join('')
+document.querySelector('#B .row').innerHTML=B.join('')
+document.querySelector('#C .row').innerHTML=Cc.join('')
+
+// ---------- D: bubbles
+const hex=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)),toHex=a=>'#'+a.map(v=>Math.round(Math.max(0,Math.min(255,v))).toString(16).padStart(2,'0')).join('')
+const mixc=(a,b,k)=>{const x=hex(a),y=hex(b);return toHex(x.map((v,i)=>v+(y[i]-v)*k))}
+let pid=0
+// One knit swatch: rows of small V stitches, a shade off the yarn colour, and sometimes a rib, a cable or a soft chevron.
+function knit(c,kind){const id='k'+(pid++),dk=mixc(c,'#2b1f1c',.22),lt=mixc(c,'#ffffff',.16)
+ const st=(x,y)=>`<ellipse cx="${x-2.2}" cy="${y}" rx="2.1" ry="4.3" transform="rotate(-28 ${x-2.2} ${y})" fill="${lt}"/><ellipse cx="${x+2.2}" cy="${y}" rx="2.1" ry="4.3" transform="rotate(28 ${x+2.2} ${y})" fill="${lt}"/><path d="M${x} ${y-4}v9" stroke="${dk}" stroke-width=".9" opacity=".5"/>`
+ let w=10,h=9,body=st(5,4.5)
+ if(kind==='rib'){w=20;body=st(5,4.5)+st(15,4.5)+`<rect x="9.2" y="0" width="1.6" height="9" fill="${dk}" opacity=".35"/>`}
+ if(kind==='cable'){w=40;h=36;body='';for(let y=4.5;y<36;y+=9)for(const x of[5,35])body+=st(x,y);body+=`<rect x="10" y="0" width="20" height="36" fill="${mixc(c,'#2b1f1c',.08)}"/><path d="M13 0C13 9 27 9 27 18S13 27 13 36M27 0C27 9 13 9 13 18S27 27 27 36" fill="none" stroke="${lt}" stroke-width="5.5"/><path d="M13 0C13 9 27 9 27 18" fill="none" stroke="${dk}" stroke-width="1" opacity=".4"/>`}
+ if(kind==='chev'){w=40;h=36;body='';for(let y=4.5;y<36;y+=9)for(let x=5;x<40;x+=10)body+=st(x,y);body+=`<path d="M0 22L10 14L20 22L30 14L40 22" fill="none" stroke="${mixc(c,'#fbf4e2',.45)}" stroke-width="5" opacity=".55"/>`}
+ return [id,`<pattern id="${id}" width="${w}" height="${h}" patternUnits="userSpaceOnUse"><rect width="${w}" height="${h}" fill="${c}"/>${body}</pattern>`]}
+function pack(items,W,H,minR){let k=40
+ for(;k>4;k*=.95){const out=[];let ok=true
+  for(const it of items){const r=Math.max(minR,k*Math.sqrt(it.v));let best=null
+   for(let d=0;d<Math.max(W,H)&&!best;d+=3)for(let a=0;a<6.283;a+=Math.max(.05,6/(d+1))){const x=W/2+Math.cos(a)*d*1.0,y=H/2+Math.sin(a)*d*.95
+    if(x-r<2||y-r<2||x+r>W-2||y+r>H-2)continue
+    if(out.every(o=>Math.hypot(o.x-x,o.y-y)>o.r+r+6)){best={x,y,r,it};break}}
+   if(!best){ok=false;break}out.push(best)}
+  if(ok)return out}return []}
+const kinds=['plain','rib','cable','chev']
+function bubbles(items,colors,glyph,keep=8){const top=items.slice(0,keep),rest=items.slice(keep);if(rest.length)top.push({n:`${rest.length} more`,v:sum(rest.map(x=>x.v)),more:1})
+ const W=486,H=530,ps=pack(top,W,H,50),rim='r'+(pid++);let defs=`<linearGradient id="${rim}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff7ad9"/><stop offset=".35" stop-color="#6fe3e0"/><stop offset=".65" stop-color="#5b6cff"/><stop offset="1" stop-color="#ffd27a"/></linearGradient><radialGradient id="${rim}s" cx=".38" cy=".32" r=".75"><stop offset=".55" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#2b1f1c" stop-opacity=".28"/></radialGradient>`,body=''
+ ps.forEach((p,i)=>{const it=p.it,c=it.more?'#d9caa6':it.lock?'#cdbd98':colors[i%4],kd=it.more||it.lock?'plain':kinds[i%4],[id,pat]=knit(c,kd),[idg,patg]=knit(C.go,kd);defs+=pat+patg
+  const shown=it.go?C.go:c,tx=inkFor(shown),big=p.r>70,fs=big?17:14,f=fitBest(it.n,fs,p.r*1.78-16,2),g=it.more?'':glyph(it,big?40:30,'none','currentColor')
+  body+=`<g class="bob" style="animation-delay:-${(i*1.7)%6}s;animation-duration:${5+(i%3)}s"><g class="bb" data-x="${p.x}" data-y="${p.y}" data-r="${p.r}" data-gb="${it.v}" data-n="${esc(it.n)}" ${f.cut?'data-cut="1"':''} data-on="url(#${idg})" data-off="url(#${id})" data-sel="${it.go?1:0}" ${it.lock?'data-lock="1"':''} ${it.more?'data-more="1"':''}>
+  <circle cx="${p.x+4}" cy="${p.y+5}" r="${p.r}" fill="#2b1f1c" opacity=".9"/><g class="in"><circle class="kn" cx="${p.x}" cy="${p.y}" r="${p.r}" fill="url(#${it.go?idg:id})"/><circle cx="${p.x}" cy="${p.y}" r="${p.r}" fill="url(#${rim}s)"/>
+  <circle class="rim" cx="${p.x}" cy="${p.y}" r="${p.r-4}" fill="none" stroke="url(#${rim})" stroke-width="3" opacity=".85"/><circle cx="${p.x}" cy="${p.y}" r="${p.r}" fill="none" stroke="#2b1f1c" stroke-width="2.6" ${it.lock?'stroke-dasharray="7 5"':''}/>
+  <ellipse class="sh" cx="${p.x-p.r*.42}" cy="${p.y-p.r*.5}" rx="${p.r*.22}" ry="${p.r*.11}" transform="rotate(-35 ${p.x-p.r*.42} ${p.y-p.r*.5})" fill="#fff" opacity=".55"/>
+  <foreignObject x="${p.x-p.r}" y="${p.y-p.r}" width="${p.r*2}" height="${p.r*2}"><div xmlns="http://www.w3.org/1999/xhtml" class="bwrap" data-stay="${c}" style="color:${tx};--halo:${shown};height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;text-align:center;pointer-events:none">${g}<div class="blabel" style="max-width:${p.r*1.85}px">${(()=>{return f.lines.map(l=>`<div style="font:800 ${f.fs}px -apple-system,system-ui;line-height:1.15;white-space:nowrap">${esc(l)}</div>`).join('')})()}<div style="font:700 ${fs}px ui-monospace,monospace" class="num">${gb(it.v)}</div></div></div></foreignObject></g></g></g>`})
+ return `<svg width="${W}" height="${H}" style="overflow:visible"><defs>${defs}</defs>${body}</svg>`}
+const pale='#fbf4e2'
+const D=[
+ stage('Caches',[chosenN(caches),'chosen'],0,0,bubbles(caches.map(c=>({n:c[0],v:c[2],go:c[3],lock:c[4]})),C.stayP,(it,w,c,t)=>folder(w,c,t),8),'dashed = open, skipped'),
+ stage('Files',[chosenN(files),'chosen'],0,0,bubbles(files.map(f=>({n:f[0],v:f[2],go:f[3],ext:f[4]})),C.stayP,(it,w,c,t)=>doc(w,c,it.ext,t))),
+ stage('Disk map',[map.length,'places',1],0,1,'<div data-open="1">'+bubbles(map.map(m=>({n:m[0],v:m[1]})),C.stayS,(it,w,c,t)=>folder(w,c,t),9)+'</div>','click a bubble to go in'),
+ stage('Apps',[1,'chosen'],0,1,bubbles(apps.map(a=>({n:a[0],v:a[1]+a[2],go:a[3]})),C.stayS,(it,w,c,t)=>app(w,'none',it.n[0],t,t)))]
+document.querySelector('#D .row').innerHTML=D.join('')
+
+
+// Hover pushes the neighbours aside; a click chooses or un-chooses, with a pop, a few droplets and the size rising.
+const NS='http://www.w3.org/2000/svg'
+for(const svg of document.querySelectorAll('#D svg')){const all=[...svg.querySelectorAll('.bb')],open=!!svg.closest('[data-open]')
+ for(const b of all){const r=+b.dataset.r,x=+b.dataset.x,y=+b.dataset.y
+  b.addEventListener('mouseenter',()=>{for(const o of all)if(o!==b){const dx=o.dataset.x-x,dy=o.dataset.y-y,d=Math.hypot(dx,dy),gap=d-r-+o.dataset.r;if(gap<40){const k=(40-gap)/40*11;o.style.transform=`translate(${dx/d*k}px,${dy/d*k}px)`}}})
+  b.addEventListener('mouseleave',()=>{for(const o of all)o.style.transform='';svg.querySelector('.full')?.remove()})
+  if(b.dataset.cut)b.addEventListener('mouseenter',()=>{const g=document.createElementNS(NS,'g');g.setAttribute('class','full');const t=document.createElementNS(NS,'text');t.textContent=b.dataset.n;t.setAttribute('font-size','14');t.setAttribute('font-weight','800');t.setAttribute('fill','#fbf4e2');t.setAttribute('font-family','-apple-system,system-ui');g.append(t);svg.append(g);const w=t.getComputedTextLength(),W=+svg.getAttribute('width'),lx=Math.max(4,Math.min(W-w-16,x-w/2-6)),ly=Math.max(-26,y-r*1.07-34);t.setAttribute('x',lx+6);t.setAttribute('y',ly+18);const bg=document.createElementNS(NS,'rect');bg.setAttribute('x',lx);bg.setAttribute('y',ly);bg.setAttribute('width',w+12);bg.setAttribute('height',26);bg.setAttribute('fill','#2b1f1c');g.prepend(bg)})
+  b.addEventListener('click',()=>{const again=c=>{b.classList.remove(c);void b.getBBox();b.classList.add(c)}
+   const note=(t,col)=>{const e=document.createElementNS(NS,'text');e.setAttribute('x',x);e.setAttribute('y',y-r-8);e.setAttribute('text-anchor','middle');e.setAttribute('class','float');e.setAttribute('fill',col);e.textContent=t;svg.append(e);setTimeout(()=>e.remove(),1200)}
+   if(b.dataset.lock){again('no');note('Open, skipped','#2b1f1c');return}
+   if(b.dataset.more||open){again('pop');note(b.dataset.more?'Show all':'Open '+b.dataset.n,'#2b1f1c');return}
+   const on=b.dataset.sel!=='1';b.dataset.sel=on?1:0;b.querySelector('.kn').setAttribute('fill',on?b.dataset.on:b.dataset.off);{const w=b.querySelector('.bwrap'),c=on?'#ff5b35':w.dataset.stay;w.style.color=inkFor(c);w.style.setProperty('--halo',c)}again('pop')
+   note((on?'+':'−')+(+b.dataset.gb).toFixed(1)+' GB',on?'#d9431f':'#2b1f1c')
+   for(let k=0;k<9;k++){const a=k/9*6.283+Math.random()*.4,d=r+18+Math.random()*26,c=document.createElementNS(NS,'circle');c.setAttribute('cx',x+Math.cos(a)*r*.9);c.setAttribute('cy',y+Math.sin(a)*r*.9);c.setAttribute('r',3+Math.random()*4);c.setAttribute('fill',on?'#ff5b35':'#fbf4e2');c.setAttribute('stroke','#2b1f1c');c.setAttribute('stroke-width','1.5');c.setAttribute('class','drop');c.style.setProperty('--dx',Math.cos(a)*(d-r)+'px');c.style.setProperty('--dy',Math.sin(a)*(d-r)+'px');svg.append(c);setTimeout(()=>c.remove(),750)}
+   const badge=svg.closest('.stage').querySelector('.badge b');badge.textContent=all.filter(o=>o.dataset.sel==='1').length})}}
+
+// Tiles: hover lifts (CSS); click chooses or un-chooses with a pop and the size rising; a skipped one shakes.
+for(const tm of document.querySelectorAll('#B .tm')){const open=!!tm.closest('[data-open]')
+ for(const t of tm.querySelectorAll('.bk'))t.addEventListener('click',()=>{const again=c=>{t.classList.remove(c);void t.offsetWidth;t.classList.add(c)}
+  const note=txt=>{const e=document.createElement('div');e.className='tfloat';e.textContent=txt;e.style.left=(t.offsetLeft+t.offsetWidth/2-40)+'px';e.style.top=(t.offsetTop+t.offsetHeight/2-14)+'px';tm.append(e);setTimeout(()=>e.remove(),1150)}
+  if(t.dataset.lock){again('no');note('Open, skipped');return}
+  if(t.dataset.more||open){again('pop');note(t.dataset.more?'Show all':'Open '+t.dataset.n);return}
+  const on=t.dataset.sel!=='1';t.dataset.sel=on?1:0;t.style.backgroundColor=on?'#ff5b35':t.dataset.stay;t.style.color=on||t.dataset.light==='1'?'#2b1f1c':'#fbf4e2';again('pop')
+  note((on?'+':'−')+(+t.dataset.gb).toFixed(1)+' GB')
+  tm.closest('.stage').querySelector('.badge b').textContent=tm.querySelectorAll('.bk[data-sel="1"]').length})}
+</script>

@@ -46,8 +46,7 @@ struct Enter: ViewModifier {
   @Environment(\.moving) private var moving
   @State private var shown = false
   func body(content: Content) -> some View {
-    let u: Double = shown || !moving ? 1 : 0
-    content.modifier(Arrive(kind: Enter.kind(page), u: u)).onAppear { withAnimation(.spring(response: 0.42, dampingFraction: 0.68).delay(0.06 + Double(min(n, 24)) * 0.035)) { shown = true } }
+    content
   }
   static func kind(_ p: Page) -> String {
     switch p { case .overview, .autopilot: "rise"; case .caches, .guardian: "drop"; case .projects: "pop"; case .files, .startup: "slide"; case .map: "zoom"; case .apps: "spin"; case .ai, .history: "curtain"; case .tweaks: "flip" }
@@ -277,7 +276,13 @@ struct OverviewBody: View {
         }
       }.padding(.top, 20)
       Spacer(minLength: 8)
-      Text.label("Click a cloth to open it. Return cleans.", 10).foregroundStyle(Ink.soft.color).frame(maxWidth: .infinity)
+      // Reads the disk again. Choices start fresh, because what was chosen may have changed.
+      if model.phase == .done && !l.isEmpty {
+        Button { model.scan() } label: { Label("Rescan", systemImage: "arrow.clockwise") }
+          .buttonStyle(Chunky(alt: true))
+          .help("Read the disk again. What you chose is cleared. Nothing is removed.").padding(.bottom, 12)
+      }
+      Text.label("Click a cloth to open it. Return cleans. ⌘R rescans.", 10).foregroundStyle(Ink.soft.color).frame(maxWidth: .infinity)
     }
   }
 }

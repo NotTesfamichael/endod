@@ -48,10 +48,13 @@ extension Text {
   static func label(_ s: String, _ size: CGFloat = 11) -> Text { Text(s.uppercased()).font(.mono(size)).tracking(size * 0.12) }
 }
 
+// Written out by hand rather than with @Entry, so the app builds with the Command Line Tools alone.
+private struct DressKey: EnvironmentKey { static let defaultValue = Dress.paper }
+private struct MovingKey: EnvironmentKey { static let defaultValue = true }
 extension EnvironmentValues {
-  @Entry var dress = Dress.paper
+  var dress: Dress { get { self[DressKey.self] } set { self[DressKey.self] = newValue } }
   /// False while the window is hidden or Reduce Motion is on.
-  @Entry var moving = true
+  var moving: Bool { get { self[MovingKey.self] } set { self[MovingKey.self] = newValue } }
 }
 
 extension Animation {
@@ -179,19 +182,32 @@ struct Box: View {
   }
 }
 
-/// A switch with a diamond that rolls over.
+/// A rounded switch with a knob that glides across. Ink when on, paper when off; no other colour.
+/// Like a real switch, the knob stretches while it's held and settles without a bounce.
 struct Sw: ToggleStyle {
   func makeBody(configuration: Configuration) -> some View {
-    let on = configuration.isOn
-    Button { configuration.isOn.toggle() } label: {
-      ZStack(alignment: .leading) {
-        (on ? Ink.forest : Ink.paper2).color
-        Rectangle().fill(on ? Ink.paper3.color : Ink.ink.color).frame(width: 11, height: 11).rotationEffect(.degrees(on ? 225 : 45)).offset(x: on ? 28 - 3 : 5 - 3)
+    Button { configuration.isOn.toggle() } label: { EmptyView() }
+      .buttonStyle(Track(on: configuration.isOn))
+      .accessibilityAddTraits(.isToggle).accessibilityValue(configuration.isOn ? "On" : "Off")
+  }
+
+  private struct Track: ButtonStyle {
+    let on: Bool
+    func makeBody(configuration: Configuration) -> some View {
+      let held = configuration.isPressed
+      ZStack(alignment: on ? .trailing : .leading) {
+        Capsule().fill(Ink.paper2.color)
+        Capsule().fill(Ink.ink.color).opacity(on ? 1 : 0)
+        Capsule().strokeBorder(Ink.ink.color, lineWidth: 2)
+        Capsule().fill(Ink.paper3.color)
+          .overlay { Capsule().strokeBorder(Ink.ink.color, lineWidth: 2).opacity(on ? 0 : 1) }
+          .shadow(color: Ink.ink.color.opacity(0.28), radius: 1.5, y: 1)
+          .frame(width: held ? 27 : 21, height: 21).padding(3)
       }
-      .frame(width: 50, height: 27).overlay { Rectangle().strokeBorder(Ink.ink.color, lineWidth: 3) }
-      .animation(.spring(response: 0.32, dampingFraction: 0.55), value: on)
+      .frame(width: 48, height: 27).contentShape(Capsule())
+      .animation(.smooth(duration: 0.32), value: on)
+      .animation(.smooth(duration: 0.2), value: held)
     }
-    .buttonStyle(Plain()).accessibilityAddTraits(.isToggle).accessibilityValue(on ? "On" : "Off")
   }
 }
 

@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Endod cat, realistic</title>
+<style>
+  :root { --ink:#2b1f1c; --paper:#f7ecd3; --paper2:#ebddb9; --paper3:#fbf4e2; --soft:#6a564c }
+  body { margin:0; background:var(--paper); color:var(--ink); font:14px/1.4 -apple-system, "Helvetica Neue", sans-serif; padding:32px 40px }
+  h1 { font:900 40px/1 Impact, "Helvetica Neue", sans-serif; margin:0 0 6px }
+  p { color:var(--soft); margin:0 0 20px; max-width:720px }
+  .row { display:flex; gap:28px; align-items:flex-start }
+  .big { background:var(--paper3); border:3px solid var(--ink); box-shadow:5px 5px 0 var(--ink); width:560px; height:560px }
+  .side { display:flex; flex-direction:column; gap:24px }
+  .logo { display:flex; align-items:center; gap:12px; background:var(--paper2); border:3px solid var(--ink); box-shadow:5px 5px 0 var(--ink); padding:12px 20px; width:max-content }
+  .logo b { font:900 38px/1 Impact, "Helvetica Neue", sans-serif; letter-spacing:1px }
+  .logo small { display:block; color:var(--soft); font-size:15px; margin-top:4px }
+  .tag { font:700 10px/1 ui-monospace, Menlo, monospace; letter-spacing:1.5px; color:var(--soft); margin-bottom:6px }
+  svg .anim { transform-box:view-box }
+  @keyframes paw { 0%,100% { transform:rotate(0deg) } 30% { transform:rotate(-9deg) } 55% { transform:rotate(2deg) } 80% { transform:rotate(-9deg) } }
+  @keyframes head { 0%,100% { transform:rotate(0deg) } 30% { transform:rotate(5deg) } 55% { transform:rotate(-1deg) } 80% { transform:rotate(5deg) } }
+  @keyframes tongue { 0%,20%,45%,70%,95%,100% { transform:scale(1,.2) } 30%,38%,80%,88% { transform:scale(1,1) } }
+  @keyframes tail { 0%,100% { transform:rotate(0deg) } 50% { transform:rotate(-3deg) } }
+  @keyframes breathe { 0%,100% { transform:scale(1,1) } 50% { transform:scale(1.012,.992) } }
+  @media (prefers-reduced-motion: reduce) { * { animation:none !important } }
+</style></head>
+<body>
+<h1>A MORE REALISTIC CAT</h1>
+<p>One pose first, the grooming one for the logo, so you can judge the style before the other twelve are drawn. Soft fur instead of flat shapes, a tuxedo coat, real proportions. She licks her raised paw and washes her face on a loop.</p>
+<div class="row">
+  <div class="big"><svg id="big" viewBox="0 0 400 400" width="560" height="560"></svg></div>
+  <div class="side">
+    <div><div class="tag">IN THE SIDEBAR</div><div class="logo"><svg id="small" viewBox="40 20 320 360" width="64" height="72"></svg><div><b>ENDOD</b><small>እንዶድ</small></div></div></div>
+    <div><div class="tag">AS THE APP ICON</div><svg id="icon" viewBox="0 0 400 400" width="160" height="160"></svg></div>
+  </div>
+</div>
+<script>
+// A seeded random, so the fur is the same every time.
+let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+
+// Short strands of fur over an area, combed in one direction, so the coat reads as fur, not a flat fill.
+function fur(cx, cy, rx, ry, angle, color, n, len = 9, width = 1.1, op = .35) {
+  let out = '';
+  for (let i = 0; i < n; i++) {
+    const a = rnd() * Math.PI * 2, d = Math.sqrt(rnd());
+    const x = cx + Math.cos(a) * rx * d, y = cy + Math.sin(a) * ry * d;
+    const t = angle + (rnd() - .5) * .5, l = len * (.6 + rnd() * .8);
+    const x2 = x + Math.cos(t) * l, y2 = y + Math.sin(t) * l, bend = (rnd() - .5) * 4;
+    out += `<path d="M${x.toFixed(1)} ${y.toFixed(1)} q${((x2 - x) / 2 + bend).toFixed(1)} ${((y2 - y) / 2 - bend).toFixed(1)} ${(x2 - x).toFixed(1)} ${(y2 - y).toFixed(1)}" stroke="${color}" stroke-width="${width}" stroke-linecap="round" fill="none" opacity="${(op * (.5 + rnd() * .5)).toFixed(2)}"/>`;
+  }
+  return out;
+}
+
+function cat(id) {
+  seed = 7;
+  const P = id; // ids stay unique per drawing
+  return `
+  <defs>
+    <filter id="${P}soft" x="-10%" y="-10%" width="120%" height="120%">
+      <feTurbulence type="fractalNoise" baseFrequency=".85" numOctaves="2" seed="3" result="n"/>
+      <feDisplacementMap in="SourceGraphic" in2="n" scale="5" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+    <filter id="${P}blur"><feGaussianBlur stdDeviation="6"/></filter>
+    <radialGradient id="${P}black" cx="35%" cy="30%" r="80%"><stop offset="0" stop-color="#4a4446"/><stop offset=".45" stop-color="#232022"/><stop offset="1" stop-color="#0b0a0b"/></radialGradient>
+    <radialGradient id="${P}white" cx="35%" cy="25%" r="85%"><stop offset="0" stop-color="#ffffff"/><stop offset=".6" stop-color="#f1ece4"/><stop offset="1" stop-color="#c9c0b4"/></radialGradient>
+    <radialGradient id="${P}ear" cx="50%" cy="70%" r="70%"><stop offset="0" stop-color="#f2b8b0"/><stop offset="1" stop-color="#b9736c"/></radialGradient>
+    <radialGradient id="${P}eye" cx="40%" cy="40%" r="60%"><stop offset="0" stop-color="#f6d77a"/><stop offset=".7" stop-color="#c98d22"/><stop offset="1" stop-color="#7a4f10"/></radialGradient>
+    <clipPath id="${P}bodyClip"><path d="M168 148 C206 140 262 168 300 220 C338 272 336 338 292 356 L158 356 C146 300 146 220 168 148 Z"/></clipPath>
+    <clipPath id="${P}headClip"><ellipse cx="0" cy="0" rx="54" ry="47"/></clipPath>
+  </defs>
+
+  <!-- shadow on the floor -->
+  <ellipse cx="225" cy="360" rx="150" ry="14" fill="#2b1f1c" opacity=".22" filter="url(#${P}blur)"/>
+
+  <g class="anim" style="animation:breathe 4s ease-in-out infinite;transform-origin:230px 360px">
+    <!-- tail, wrapped round the front of her feet -->
+    <g class="anim" style="animation:tail 5s ease-in-out infinite;transform-origin:290px 350px">
+      <path filter="url(#${P}soft)" fill="url(#${P}black)" d="M300 346 C270 372 190 378 120 366 C104 363 104 348 120 348 C186 354 252 350 286 330 Z"/>
+      ${fur(200, 358, 80, 7, 3.1, '#5a5456', 60, 8, 1, .5)}
+    </g>
+
+    <!-- body: black back and haunch -->
+    <g filter="url(#${P}soft)">
+      <path fill="url(#${P}black)" d="M168 148 C206 140 262 168 300 220 C338 272 336 338 292 356 L158 356 C146 300 146 220 168 148 Z"/>
+    </g>
+    <g clip-path="url(#${P}bodyClip)">
+      <ellipse cx="270" cy="290" rx="62" ry="58" fill="#ffffff" opacity=".05"/>
+      <path d="M232 248 C268 238 300 262 304 300" stroke="#000" stroke-width="10" fill="none" opacity=".35" filter="url(#${P}blur)"/>
+      ${fur(250, 270, 90, 90, 1.9, '#6b6466', 420, 10, 1.1, .45)}
+    </g>
+
+    <!-- white chest and belly -->
+    <g filter="url(#${P}soft)"><path fill="url(#${P}white)" d="M168 170 C140 214 138 284 152 350 L214 350 C204 300 206 230 196 176 Z"/></g>
+    ${fur(176, 262, 26, 80, 1.6, '#b7ad9f', 220, 8, 1, .55)}
+
+    <!-- back front leg, standing -->
+    <g filter="url(#${P}soft)">
+      <path fill="url(#${P}white)" d="M190 290 C186 312 186 338 190 354 L222 354 C224 336 222 312 216 292 Z"/>
+      <ellipse cx="206" cy="354" rx="20" ry="8" fill="#f4efe8"/>
+    </g>
+    <path d="M200 356 v-6 M208 357 v-6 M215 356 v-5" stroke="#b7ad9f" stroke-width="1.4"/>
+
+    <!-- raised front leg, licked; it moves with the head -->
+    <g class="anim" style="animation:paw 2.6s ease-in-out infinite;transform-origin:196px 260px">
+      <path d="M178 250 C170 276 186 296 204 284 C214 262 200 226 176 196 C166 184 148 178 138 186" stroke="#8d8377" stroke-width="6" fill="none" opacity=".45" filter="url(#${P}blur)"/>
+      <g filter="url(#${P}soft)">
+        <path fill="url(#${P}white)" d="M178 250 C170 276 186 296 204 284 C214 262 200 226 176 196 C166 184 148 178 138 186 C130 196 146 206 160 214 C172 224 180 236 178 250 Z"/>
+        <ellipse cx="146" cy="190" rx="17" ry="13" fill="#f6f1ea" transform="rotate(-30 146 190)"/>
+      </g>
+      ${fur(176, 230, 18, 36, -2.2, '#b7ad9f', 90, 7, 1, .5)}
+      <ellipse cx="150" cy="196" rx="6" ry="4.5" fill="#d99a92" transform="rotate(-30 150 196)"/>
+      <path d="M138 182 q4 -2 6 2 M146 178 q4 -2 6 2" stroke="#b7ad9f" stroke-width="1.4" fill="none"/>
+    </g>
+
+    <!-- head, tilted down to the paw -->
+    <g class="anim" style="animation:head 2.6s ease-in-out infinite;transform-origin:186px 166px">
+      <g transform="translate(150 128) rotate(18)">
+        <!-- ears -->
+        <g filter="url(#${P}soft)">
+          <path fill="url(#${P}black)" d="M-50 -14 L-44 -72 L-8 -40 Z"/>
+          <path fill="url(#${P}black)" d="M50 -14 L44 -72 L8 -40 Z"/>
+        </g>
+        <path fill="url(#${P}ear)" d="M-42 -22 L-39 -60 L-16 -40 Z"/>
+        <path fill="url(#${P}ear)" d="M42 -22 L39 -60 L16 -40 Z"/>
+        ${fur(-34, -40, 8, 14, -1.2, '#ffffff', 26, 9, .9, .8)}${fur(34, -40, 8, 14, -1.9, '#ffffff', 26, 9, .9, .8)}
+        <!-- skull -->
+        <g filter="url(#${P}soft)"><ellipse rx="54" ry="47" fill="url(#${P}black)"/></g>
+        <g clip-path="url(#${P}headClip)">
+          ${fur(0, -6, 50, 40, -1.57, '#6b6466', 260, 7, 1, .45)}
+          <!-- white blaze and muzzle -->
+          <path fill="url(#${P}white)" filter="url(#${P}soft)" d="M-6 -36 C-2 -40 2 -40 6 -36 L14 4 C30 10 40 24 36 40 L-36 40 C-40 24 -30 10 -14 4 Z"/>
+          ${fur(0, 22, 30, 16, 1.57, '#b7ad9f', 80, 6, .9, .5)}
+        </g>
+        <!-- closed eyes, content -->
+        <path d="M-34 -4 q12 9 22 0" stroke="#0a0909" stroke-width="3.4" fill="none" stroke-linecap="round"/>
+        <path d="M12 -4 q12 9 22 0" stroke="#0a0909" stroke-width="3.4" fill="none" stroke-linecap="round"/>
+        <path d="M-33 -6 q11 7 20 -1" stroke="#8a8284" stroke-width="1" fill="none" opacity=".7"/>
+        <path d="M13 -6 q11 7 20 -1" stroke="#8a8284" stroke-width="1" fill="none" opacity=".7"/>
+        <!-- nose and mouth -->
+        <path d="M-7 12 Q0 9 7 12 Q3 19 0 20 Q-3 19 -7 12 Z" fill="#d8857c" stroke="#9c5a53" stroke-width="1"/>
+        <path d="M0 20 v5 M0 25 q-6 6 -12 2 M0 25 q6 6 12 2" stroke="#6b5b57" stroke-width="1.6" fill="none" stroke-linecap="round"/>
+        <!-- tongue, flicking out to the paw -->
+        <g style="animation:tongue 1.3s ease-in-out infinite;transform-box:fill-box;transform-origin:50% 0%">
+          <path d="M-5 27 C-6 38 6 38 5 27 Z" fill="#e2706a" stroke="#a5453f" stroke-width="1"/>
+        </g>
+        <!-- whiskers -->
+        <g stroke="#ffffff" stroke-width="1.1" opacity=".9" fill="none" stroke-linecap="round">
+          <path d="M-16 22 q-30 -6 -58 -2"/><path d="M-16 25 q-30 2 -56 10"/><path d="M-15 28 q-26 8 -46 20"/>
+          <path d="M16 22 q30 -6 58 -2"/><path d="M16 25 q30 2 56 10"/><path d="M15 28 q26 8 46 20"/>
+        </g>
+        <!-- soft light on the forehead -->
+        <ellipse cx="-14" cy="-26" rx="18" ry="8" fill="#ffffff" opacity=".08"/>
+      </g>
+    </g>
+  </g>`;
+}
+document.getElementById('big').innerHTML = cat('a');
+document.getElementById('small').innerHTML = cat('b');
+document.getElementById('icon').innerHTML = `<rect x="20" y="20" width="360" height="360" rx="80" fill="#f7ecd3" stroke="#2b1f1c" stroke-width="10"/>` + `<g transform="translate(30 20) scale(.85)">${cat('c')}</g>`;
+</script>
+</body></html>

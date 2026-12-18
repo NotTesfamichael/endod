@@ -370,3 +370,37 @@ final class Fake {
     #expect(lines(file) == ["auth       sufficient     pam_smartcard.so", "#auth       sufficient     pam_tid.so"])
   }
 }
+
+@Suite struct RootLineTests {
+  /// Runs the line as this user: the user switch does nothing, but the command and its quotes must come through unchanged.
+  @Test func runsTheSameCommandAndKeepsItsStatus() {
+    let said = Shell.run("/bin/sh", ["-c", Approval.rootLine("echo 'it'\"'\"'s \"fine\"'; exit 3")])
+    #expect(said.output == "it's \"fine\"")
+    #expect(said.status == 3)
+    #expect(Shell.run("/bin/sh", ["-c", Approval.rootLine("/usr/bin/id -u")]).output == String(getuid()))
+  }
+}
+
+@Suite struct EraseTests {
+  /// Deleting for good removes the folder and everything in it, and a link inside is removed, never followed.
+  @Test func deletesTheWholeFolderButNotWhatALinkPointsTo() throws {
+    let fake = Fake()
+    let outside = fake.file("keep/precious.txt", 50)
+    fake.file("App.app/Contents/MacOS/App", 4000)
+    fake.file("App.app/Contents/Info.plist", 100)
+    fake.link("App.app/Contents/shortcut", to: outside.folder)
+    let out = try Remover.erase(fake.base + "/App.app")
+    #expect(out.failed == 0)
+    #expect(!FileManager.default.fileExists(atPath: fake.base + "/App.app"))
+    #expect(FileManager.default.fileExists(atPath: outside))
+  }
+  @Test func aLinkByItselfIsRemovedNotFollowed() throws {
+    let fake = Fake()
+    let outside = fake.file("keep/precious.txt", 50)
+    fake.link("Old.app", to: outside.folder)
+    _ = try Remover.erase(fake.base + "/Old.app")
+    var info = stat()
+    #expect(lstat(fake.base + "/Old.app", &info) != 0)
+    #expect(FileManager.default.fileExists(atPath: outside))
+  }
+}

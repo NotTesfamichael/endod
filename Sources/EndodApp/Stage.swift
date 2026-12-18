@@ -29,6 +29,9 @@ struct Stage: View {
   @Environment(Model.self) private var model
   @Environment(Show.self) private var show
   @Environment(\.moving) private var moving
+  /// A press on the stage: where it started, and whether it became a drag.
+  @State private var pressAt: CGPoint?
+  @State private var dragged = false
 
   var body: some View {
     let page = model.page, d = page.dress, play = Play.shared
@@ -56,6 +59,10 @@ struct Stage: View {
         Canvas { c, _ in
           // Reading the frame's date makes this layer redraw every frame, like the one under it.
           _ = tl.date
+          if Looks.on(page) {
+            c.withCGContext { g in g.translateBy(x: -216, y: 0); Scenes.pageSpace(g); Looks.drawLabels(g) }
+            return
+          }
           guard page == .overview else { return }
           let t = play.still ? 0 : play.t
           c.withCGContext { g in
@@ -84,8 +91,23 @@ struct Stage: View {
       case .ended: show.hot = nil; show.tip = nil
       }
     }
-    .onTapGesture(coordinateSpace: .named("win")) { p in tap(p) }
-    .pointer(show.hot != nil ? .hand : .arrow)
+    // A press that moves picks a bubble or block up; one that doesn't is a click.
+    .gesture(DragGesture(minimumDistance: 0, coordinateSpace: .named("win"))
+      .onChanged { v in
+        if pressAt == nil { pressAt = v.startLocation; dragged = false }
+        let page = model.page
+        guard Looks.on(page), model.sheet == nil, hypot(v.translation.width, v.translation.height) > 5 else { return }
+        if !dragged {
+          dragged = true
+          if let b = Scenes.hit(Play.shared.lastList, v.startLocation) { Looks.pick(b, at: Scenes.toScene(v.startLocation), page: page); show.tip = nil }
+        }
+        Looks.move(to: Scenes.toScene(v.location))
+      }
+      .onEnded { v in
+        if dragged { Looks.drop(at: Scenes.toScene(v.location)) } else { tap(v.location) }
+        pressAt = nil; dragged = false
+      })
+    .pointer(show.hot != nil || Looks.dragging ? .hand : .arrow)
     .accessibilityElement().accessibilityLabel(page.name).accessibilityHint("A picture of this page. Every row on the right does the same.")
   }
 
@@ -115,7 +137,8 @@ struct Stage: View {
     let list = play.lastList, b = Scenes.hit(list, p)
     if show.hot != b?.id {
       show.hot = b?.id
-      if let b, let x = b.px, model.page != .map {
+      // Bubbles and Blocks print every name, so the label only shows when a name had to be shortened.
+      if let b, let x = b.px, Looks.on(model.page) ? b.cut : model.page != .map {
         let at = Scenes.toWin(x, b.py), s = b.spec
         let value = s.sized ? size(Int64(s.gb * 1e9)) : s.sw ? (s.on ? "on" : "off") : s.sel && !s.ok ? "fix" : ""
         show.tip = Show.Tip(at: CGPoint(x: at.x, y: at.y - 18), name: s.name, value: value)
@@ -136,7 +159,10 @@ struct Stage: View {
   switch s.act {
   case .item(let id):
     guard let i = model.item(id) else { return }
-    if i.selectable { let on = !model.selected.contains(id); model.toggle(i); Sound.blip(on ? 660 : 330, 0.05, on ? 990 : 220) } else { model.show(.item(id)) }
+    if i.selectable { let on = !model.selected.contains(id); model.toggle(i); Sound.blip(on ? 660 : 330, 0.05, on ? 990 : 220) } else {
+      Play.shared.bits[id]?.nopeT = Play.shared.t
+      model.show(.item(id))
+    }
   case .dir(let path):
     Play.shared.mapZoom = (box, 0)
     Sound.blip(300, 0.12, 900, 0.025, square: false)
@@ -171,8 +197,9 @@ struct Heading: View {
   var body: some View {
     let p = model.page, d = p.dress, (title, n, word, calm) = heading()
     ZStack(alignment: .topLeading) {
-      Text(title.uppercased()).font(.disp(title.count > 14 && p != .overview ? 46 : 64)).lineSpacing(-10).foregroundStyle(d.ink.color)
-        .frame(maxWidth: 400, alignment: .leading).fixedSize(horizontal: false, vertical: true).padding(.leading, 22).padding(.top, 22)
+      Text(title.uppercased()).font(.disp(title.count > 14 && p != .overview ? 46 : 64)).foregroundStyle(d.ink.color)
+        // One line always; long titles shrink rather than wrap into the drawing below.
+        .lineLimit(1).minimumScaleFactor(0.45).frame(width: n > 0 ? 400 : 510, alignment: .leading).padding(.leading, 22).padding(.top, 22)
         .contentTransition(.numericText()).animation(.smoothly, value: title)
       if n > 0 {
         VStack(spacing: 0) {

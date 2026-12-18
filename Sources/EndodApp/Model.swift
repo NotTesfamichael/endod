@@ -154,7 +154,9 @@ import SwiftUI
     #if SHOTS
     print("go", page, NSApp.currentEvent.map { "\($0.type.rawValue) at \($0.locationInWindow)" } ?? "")
     #endif
-    withAnimation(.smoothly) { self.page = page; info = nil }
+    // Pages change at once, with no fade: it's quicker, and nothing has to draw twice.
+    var now = Transaction(); now.disablesAnimations = true
+    withTransaction(now) { self.page = page; info = nil }
   }
   func show(_ info: Info) { withAnimation(.smoothly) { self.info = self.info == info ? nil : info } }
   func toggle(_ item: Item) {
@@ -278,9 +280,10 @@ import SwiftUI
     withAnimation(.smoothly) { sheet = .review(list.sorted { $0.bytes > $1.bytes }) }
   }
   /// `real` cleans this once, even when dry run is on.
-  func clean(_ items: [Item], real: Bool = false) {
+  func clean(_ items: [Item], real: Bool = false, forever: Bool = false) {
     stopCleaning = false
-    let cleaner = Cleaner(dry: dry && !real)
+    var cleaner = Cleaner(dry: dry && !real)
+    cleaner.forever = forever
     job = Job(items: items, dry: cleaner.dry)
     withAnimation(.smoothly) { sheet = .cleaning }
     Task.detached(priority: .userInitiated) {
